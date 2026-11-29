@@ -736,10 +736,13 @@ let hitStop=0,fovKick=0,dispScore=0,lastSec=0,rdyPrev=false,lastLand=0,total=par
 let blocks=[],pend=[],pStart=null,rStart=5,rage=0,contUsed=0,pid=null;
 function resetChain(){
   chainReactCount=0;chainReactUntil=0;
+  // Every round starts with a completely still, vertically-hanging ball.
+  av=tav=0;
   const x=Math.cos(angle)*r,z=Math.sin(angle)*r;
   anchor.position.set(x,AH,z);anchor.velocity.set(0,0,0);
-  links.forEach((b,i)=>{b.position.set(x,AH-(i+1)*SP,z);b.velocity.set(0,0,0);b.angularVelocity.set(0,0,0)});
-  ball.position.set(x,AH-N*SP-BD,z);ball.velocity.set(0,0,0);ball.angularVelocity.set(0,0,0);
+  links.forEach((b,i)=>{b.position.set(x,AH-(i+1)*SP,z);b.velocity.set(0,0,0);b.angularVelocity.set(0,0,0);b.force.set(0,0,0);b.torque.set(0,0,0)});
+  ball.position.set(x,AH-N*SP-BD,z);ball.velocity.set(0,0,0);ball.angularVelocity.set(0,0,0);ball.force.set(0,0,0);ball.torque.set(0,0,0);
+  ball.aabbNeedsUpdate=true;
   for(let i=0;i<TN;i++){tp[i*3]=ball.position.x;tp[i*3+1]=ball.position.y;tp[i*3+2]=ball.position.z}
   camA=angle+CAMOFF;
 }
@@ -913,6 +916,8 @@ function build(q){
   }
   started=false;failed=false;timeLeft=Math.ceil(cfg.time*((cfg.endless||cfg.daily||cfg.from==='cube')?1:GDIFF[gDiff].tm))+(cfg.endless?0:ups.t*4);towerH=hmax*s;smashCd=0;runCoins=0;rage=0;contUsed=0;coreDead=false;coreBlast=false;tntBoomed=0;wq=[];abCd=[0,0,0];shieldT=0;hasTnt=blocks.some(b=>b.type==='tnt');
   $('lvl').textContent=(customCfg?(customCfg.endless?'∞':customCfg.daily?'📅':'★'):level)+' · '+cfg.name;
+  // Re-seat the ball for every newly-built round, not just the usual level buttons.
+  resetChain();
   if(!q)showBanner((customCfg?'':'Level '+level+' · ')+cfg.name,1600);
 }
 
@@ -1237,7 +1242,9 @@ function substep(){
       const kt=Math.exp(-(idle?3:.25)*h),kr=justSmashed?1:Math.exp(-(idle?.8:.1)*h);
       ball.velocity.x=vr*kr*rx+tx2*kt;ball.velocity.z=vr*kr*rz+tz2*kt;
     }}
-  world.step(h);
+  // Keep the ball and tower physics frozen at the start of each round.
+  // Physics begins only after the player drags, smashes, or uses an ability.
+  if(started)world.step(h);
 }
 const praise=['NICE!','GREAT!','AWESOME!','MEGA SMASH!','INSANE!!'];
 let last=performance.now();
@@ -6049,9 +6056,9 @@ applyUps();applySkin(skinIdx);buildBalls();
 </script>
 
 <style id="wo-comic-sans-and-picker-fix">
-/* One consistent typeface across every screen and control. */
-html, body, html *, body * {
-  font-family: "Comic Sans MS", "Comic Sans", cursive !important;
+/* One consistent typeface across every screen, dynamically-added element and control. */
+:root, html, body, html *, body *, button, input, select, textarea, option {
+  font-family: "Comic Sans MS", "Comic Sans", Arial, sans-serif !important;
 }
 /* Keep the ball carousel, selection ring and details panel on the same axis. */
 #balls {
