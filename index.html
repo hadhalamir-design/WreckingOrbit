@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#070b2a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Wrecking Orbit Beta</title>
+<title>Wrecking Orbit · Rebalanced Edition + Grow Arena</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23151a4a'/%3E%3Cpolygon points='8,19 14,13 38,13 32,19' fill='%234a9dff'/%3E%3Crect x='8' y='19' width='24' height='8' fill='%232f48e0'/%3E%3Crect x='8' y='27' width='24' height='8' fill='%2335b8b8'/%3E%3Crect x='8' y='35' width='24' height='8' fill='%233aac2c'/%3E%3Crect x='8' y='43' width='24' height='8' fill='%23d9c42a'/%3E%3Crect x='8' y='51' width='24' height='6' fill='%23c9402e'/%3E%3Ccircle cx='55' cy='13' r='3.6' fill='%23ff5232'/%3E%3Ccircle cx='54' cy='20' r='1.8' fill='%23aab0c8'/%3E%3Ccircle cx='52.5' cy='25' r='2.1' fill='%23aab0c8'/%3E%3Ccircle cx='50.5' cy='30' r='2.5' fill='%23aab0c8'/%3E%3Ccircle cx='48' cy='35' r='2.9' fill='%23aab0c8'/%3E%3Ccircle cx='42' cy='46' r='13' fill='%23ff4030'/%3E%3Ccircle cx='37.5' cy='41' r='3.2' fill='%23fff' opacity='0.85'/%3E%3C/svg%3E">
 <style>
 :root{box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--fg:#fff;--bg:#0a2f8a;--accent:#ffd000}
@@ -1022,11 +1022,11 @@ function chime(c){const n=scale[c%5]+12*(Math.floor(c/5)%3);tone(392*Math.pow(2,
 function blockPickupSound(count,gold){
   if(!AC||muted)return;
   const n=Math.max(1,Math.min(8,count||1));
-  tone(gold?880:520,.12,'sine',gold?.28:.22,gold?1.35:1.22);
-  tone(gold?1320:780,.2,'triangle',gold?.24:.19,1.08);
-  tone(115,.09,'square',.12,.58);
-  if(n>=2)tone(1046+Math.min(5,n-2)*90,.16,'triangle',.13,1.05);
-  if(gold)noise(.16,.16,4200);else noise(.075,.075,3000);
+  tone(gold?880:520,.17,'sine',gold?.43:.36,gold?1.42:1.28);
+  tone(gold?1320:780,.24,'triangle',gold?.36:.31,1.12);
+  tone(92,.16,'sine',.28,.48);tone(115,.12,'square',.19,.58);
+  if(n>=2)tone(1046+Math.min(5,n-2)*90,.2,'triangle',.23,1.08);
+  if(gold)noise(.2,.24,4600);else noise(.12,.16,3400);
 }
 
 ball.addEventListener('collide',e=>{
@@ -6635,22 +6635,22 @@ function upd(dt){let dx=0,dy=0;const K=keys;if(K.a||K.arrowleft)dx--;if(K.d||K.a
  me.vx+=(dx*sp-me.vx)*Math.min(1,dt*7);me.vy+=(dy*sp-me.vy)*Math.min(1,dt*7);me.x=Math.max(me.r,Math.min(W-me.r,me.x+me.vx*dt));me.y=Math.max(me.r,Math.min(W-me.r,me.y+me.vy*dt));
  if(!duel)for(let i=0;i<blocks.length;i++){const b=blocks[i];if(toBreak[i]||!alive(i))continue;const h=b.s/2,cx=Math.max(b.x-h,Math.min(me.x,b.x+h)),cy=Math.max(b.y-h,Math.min(me.y,b.y+h)),ox=me.x-cx,oy=me.y-cy;
   if(ox*ox+oy*oy<me.r*me.r){if(b.big&&dashT<=0&&me.r<b.s){const d=Math.hypot(ox,oy)||1;me.vx=ox/d*200;me.vy=oy/d*200;continue}
-   me.m+=b.s*b.s/30*(b.g?4:1);me.r=rad(me.m);const n=Date.now();broken[i]=n;toBreak[i]=n;if(typeof tone==='function'){try{tone(500+Math.random()*300,.05,'triangle',.05,1.2)}catch(e){}}}}
+   me.m+=b.s*b.s/30*(b.g?4:1);me.r=rad(me.m);const n=Date.now();broken[i]=n;toBreak[i]=n;if(typeof audioInit==='function'&&!AC){try{audioInit()}catch(e){}}if(typeof blockPickupSound==='function'){try{blockPickupSound(1,!!b.g)}catch(e){}}else if(typeof tone==='function'){try{tone(500+Math.random()*300,.12,'triangle',.22,1.35);tone(105,.16,'sine',.2,.55);if(typeof noise==='function')noise(.12,.12,2600)}catch(e){}}}}
  {const o=dashCd>0?'.45':'1',db=$('gadash');if(db.style.opacity!==o)db.style.opacity=o}
  near=null;const now=Date.now();for(const id in others){const o=others[id];o.x+=(o.tx-o.x)*Math.min(1,dt*9);o.y+=(o.ty-o.y)*Math.min(1,dt*9);
   if(!duel&&!o.d&&now-lastDuel>10000&&Math.hypot(o.x-me.x,o.y-me.y)<me.r+o.r+8)near=id}
  const B=$('gaduel');if(near&&!duel){B.classList.remove('hide');B.textContent='⚔ Duel '+others[near].n}else B.classList.add('hide')}
 function initGL(){if(GL)return GL;
  const r=new THREE.WebGLRenderer({canvas:$('gacv'),antialias:!coarse,powerPreference:'high-performance'}),sc=new THREE.Scene();
- // Grow Attack takes its colour identity from the currently equipped cosmetic skin.
+ // Keep the equipped skin on the player, while the Grow Attack arena itself stays dark.
  const equipped=SKINS[skinIdx]||SKINS[4],skinTone=new THREE.Color(equipped.c),skinEdge=new THREE.Color(equipped.e);
- const skyTone=skinTone.clone().lerp(new THREE.Color(0xffffff),.84),floorTone=skinTone.clone().lerp(new THREE.Color(0xffffff),.91),tileTone=skinTone.clone().lerp(new THREE.Color(0xffffff),.88),tileAlt=skinTone.clone().lerp(new THREE.Color(0xffffff),.80);
- sc.background=skyTone;sc.fog=new THREE.Fog(skyTone,1050,3900);
+ const skyTone=new THREE.Color(0x050609),floorTone=new THREE.Color(0x080a0e),tileTone=new THREE.Color(0x11151b),tileAlt=new THREE.Color(0x191e26);
+ sc.background=skyTone;sc.fog=new THREE.Fog(skyTone,1500,4700);
  const cam=new THREE.PerspectiveCamera(58,1,2,9000);
- sc.add(new THREE.HemisphereLight(0xffffff,0xb7d6e3,1.65));const sun=new THREE.DirectionalLight(0xffffff,1.05);sun.position.set(300,700,250);sc.add(sun);
+ sc.add(new THREE.HemisphereLight(0x9aa8c0,0x08090d,.62));const sun=new THREE.DirectionalLight(0xc4d2e8,.72);sun.position.set(300,700,250);sc.add(sun);
  const tile=document.createElement('canvas');tile.width=tile.height=256;const tc=tile.getContext('2d');tc.fillStyle='#'+tileTone.getHexString();tc.fillRect(0,0,256,256);tc.fillStyle='#'+tileAlt.getHexString();for(let y=0;y<256;y+=32)for(let x=0;x<256;x+=32)if(((x/32+y/32)|0)%2===0)tc.fillRect(x,y,32,32);const tex=new THREE.CanvasTexture(tile);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(24,24);tex.encoding=THREE.sRGBEncoding;
- const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,W),new THREE.MeshStandardMaterial({map:tex,color:floorTone,roughness:1}));fl.rotation.x=-Math.PI/2;fl.position.set(W/2,0,W/2);sc.add(fl);
- const wm=new THREE.MeshStandardMaterial({color:floorTone.clone().lerp(new THREE.Color(0xffffff),.12),roughness:.9,transparent:true,opacity:.65});
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,W),new THREE.MeshStandardMaterial({map:tex,color:floorTone,roughness:1,metalness:.12}));fl.rotation.x=-Math.PI/2;fl.position.set(W/2,0,W/2);sc.add(fl);
+ const wm=new THREE.MeshStandardMaterial({color:0x171c25,roughness:.82,metalness:.22,transparent:true,opacity:.96});
  [[W/2,-10,W+40,20],[W/2,W+10,W+40,20],[-10,W/2,20,W],[W+10,W/2,20,W]].forEach(a=>{const m=new THREE.Mesh(new THREE.BoxGeometry(a[2],70,a[3]),wm);m.position.set(a[0],35,a[1]);sc.add(m)});
  GL={r,sc,cam,skinColor:skinTone,skinEmissive:skinEdge,bg:new THREE.BoxGeometry(1,1,1),bm:new THREE.MeshStandardMaterial({roughness:.5,metalness:.1}),sph:new THREE.SphereGeometry(1,28,18),eye:new THREE.SphereGeometry(.2,10,8),pup:new THREE.SphereGeometry(.1,8,6),
   blob:new THREE.CircleGeometry(1.15,24),ring:new THREE.RingGeometry(1.25,1.45,36),white:new THREE.MeshBasicMaterial({color:0xffffff}),black:new THREE.MeshBasicMaterial({color:0x000000}),
@@ -6666,24 +6666,36 @@ function updBlocks(dt,tm){const g=GL,m=g.inst,d=g.dummy;if(!m)return;
  for(let i=0;i<blocks.length;i++){const b=blocks[i],tg=(toBreak[i]||!alive(i))?0:1;let s=g.bs[i];s+=(tg-s)*Math.min(1,dt*10);if(Math.abs(tg-s)<.01)s=tg;g.bs[i]=s;
   const h=b.big?b.s*1.6:b.s;d.position.set(b.x,h*s/2,b.y);d.rotation.set(0,b.g?tm*1.6:0,0);d.scale.set(Math.max(.001,b.s*s),Math.max(.001,h*s),Math.max(.001,b.s*s));d.updateMatrix();m.setMatrixAt(i,d.matrix)}
  m.instanceMatrix.needsUpdate=true}
-function mkPlayer(){const g=GL,root=new THREE.Group(),face=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:g.skinColor||0x63cfff,emissive:g.skinEmissive||0x17445a,emissiveIntensity:.13,roughness:.28,metalness:.08});
- root.add(new THREE.Mesh(g.sph,mat));
- /* Smooth skin-matched orb with a short silver chain rising from its crown. No face/eyes. */
- const chain=new THREE.Group(),metal=new THREE.MeshStandardMaterial({color:0x8799a6,metalness:.78,roughness:.24}),accent=new THREE.MeshStandardMaterial({color:g.skinColor||0x63cfff,emissive:g.skinEmissive||0x17445a,emissiveIntensity:.3,metalness:.45,roughness:.28});
- for(let i=0;i<5;i++){const link=new THREE.Mesh(new THREE.TorusGeometry(.145,.052,8,16),i===0||i===4?accent:metal);link.position.y=.88+i*.205;link.rotation.x=(i%2?Math.PI/2:.18);link.rotation.z=(i%2?.22:0);chain.add(link)}
- const cap=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),accent);cap.position.y=1.82;chain.add(cap);root.add(chain);
+function mkPlayer(){
+ const g=GL,root=new THREE.Group(),face=new THREE.Group();
+ // Match the main Wrecking Orbit ball: glossy 32x24 sphere, same metallic finish and skin-driven emissive colour.
+ const mat=new THREE.MeshStandardMaterial({color:0xff5a3c,emissive:0x661a0a,metalness:.5,roughness:.35});
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),mat);orb.castShadow=true;root.add(orb);
+ // The main game's chain is made from small spherical metal links (not decorative torus rings).
+ const chain=new THREE.Group(),metal=new THREE.MeshStandardMaterial({color:0xcfd6ff,metalness:.8,roughness:.3});
+ for(let i=0;i<9;i++){const link=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),metal);link.position.y=1.12+i*.7;link.castShadow=true;chain.add(link)}
+ const anchorMat=new THREE.MeshBasicMaterial({color:0xffd000});
+ const anchor=new THREE.Mesh(new THREE.SphereGeometry(.35,16,12),anchorMat);anchor.position.y=1.12+9*.7;chain.add(anchor);root.add(chain);
+ // Same skin-coloured point glow used by the main ball.
+ const glow=new THREE.PointLight(0xff7a45,1.2,14);orb.add(glow);
  const bl=new THREE.Mesh(g.blob,g.blobM);bl.rotation.x=-Math.PI/2;bl.position.y=-.985;root.add(bl);
  const cv=document.createElement('canvas');cv.width=256;cv.height=64;const tx=new THREE.CanvasTexture(cv),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthTest:false}));sp.renderOrder=10;
- g.sc.add(root,sp);return{root,face,chain,mat,sp,cv,tx,key:'',c:'',yaw:0,ring:null,accent}}
+ g.sc.add(root,sp);return{root,face,chain,mat,glow,anchor,sp,cv,tx,key:'',c:'',yaw:0,ring:null}}
+
 function setLabel(o,t){if(o.key===t)return;o.key=t;const c=o.cv.getContext('2d');c.clearRect(0,0,256,64);let f=34;c.font='bold '+f+'px monospace';const w=c.measureText(t).width;if(w>240){f=Math.floor(f*240/w);c.font='bold '+f+'px monospace'}
  c.textAlign='center';c.textBaseline='middle';c.lineWidth=7;c.lineJoin='round';c.strokeStyle='#000';c.strokeText(t,128,32);c.fillStyle='#fff';c.fillText(t,128,32);o.tx.needsUpdate=true}
 function syncPlayers(dt){const g=GL,seen={},L=[{id:'me',x:me.x,y:me.y,r:me.r,c:me.c,n:ME.name+' (you)',d:!!duel,vx:me.vx,vy:me.vy,me:1}];
  for(const id in others){const o=others[id];L.push({id,x:o.x,y:o.y,r:o.r||20,c:o.c||'#aaa',n:o.n||'?',d:o.d,vx:o.x-(o.px==null?o.x:o.px),vy:o.y-(o.py==null?o.y:o.py)});o.px=o.x;o.py=o.y}
  for(const p of L){seen[p.id]=1;const o=g.P[p.id]||(g.P[p.id]=mkPlayer());
-  if(p.me){const skin=SKINS[skinIdx]||SKINS[4];o.mat.color.setHex(skin.c);o.mat.emissive.setHex(skin.e);if(o.accent){o.accent.color.setHex(skin.c);o.accent.emissive.setHex(skin.e)}o.c='skin:'+skinIdx}
-  else if(o.c!==p.c){o.c=p.c;o.mat.color.set(p.c);o.mat.emissive.setHex(0)}
+  if(p.me){
+   const skin=SKINS[skinIdx]||SKINS[0];
+   if(skin.rb){const rainbow=new THREE.Color().setHSL((performance.now()*.0004)%1,1,.55);o.mat.color.copy(rainbow);o.mat.emissive.copy(rainbow).multiplyScalar(.3);if(o.glow)o.glow.color.copy(rainbow)}
+   else{o.mat.color.setHex(skin.c);o.mat.emissive.setHex(skin.e);if(o.glow)o.glow.color.setHex(skin.c)}
+   o.c='skin:'+skinIdx;
+  }
+  else if(o.c!==p.c){o.c=p.c;o.mat.color.set(p.c);o.mat.emissive.setHex(0);if(o.glow)o.glow.intensity=0}
   if(p.me){if(!o.ring){const pts=[];for(let j=0;j<64;j++){const a=j*Math.PI*2/64,b=(j+.58)*Math.PI*2/64;pts.push(Math.cos(a)*5.7,-.975,Math.sin(a)*5.7,Math.cos(b)*5.7,-.975,Math.sin(b)*5.7)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));o.ring=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.95}));o.root.add(o.ring)}}
-  const sp=Math.hypot(p.vx,p.vy);if(sp>(p.me?25:.4)){const ty=Math.atan2(p.vx,p.vy);let dd=ty-o.yaw;dd=Math.atan2(Math.sin(dd),Math.cos(dd));o.yaw+=dd*Math.min(1,dt*10)}o.face.rotation.y=o.yaw;if(o.chain)o.chain.rotation.y=Math.sin(performance.now()/430)*.13;
+  const sp=Math.hypot(p.vx,p.vy);if(sp>(p.me?25:.4)){const ty=Math.atan2(p.vx,p.vy);let dd=ty-o.yaw;dd=Math.atan2(Math.sin(dd),Math.cos(dd));o.yaw+=dd*Math.min(1,dt*10)}o.face.rotation.y=o.yaw;if(o.chain)o.chain.rotation.y=Math.sin(performance.now()/430)*.035;
   o.root.position.set(p.x,p.r,p.y);o.root.scale.setScalar(p.r);
   setLabel(o,(p.d?'⚔ ':'')+p.n);const lw=Math.max(80,p.r*3.2),lh=lw/4;o.sp.scale.set(lw,lh,1);o.sp.position.set(p.x,p.r*2+lh*.6,p.y)}
  for(const id in g.P)if(!seen[id]){const o=g.P[id];g.sc.remove(o.root,o.sp);o.mat.dispose();o.sp.material.map.dispose();o.sp.material.dispose();delete g.P[id]}}
@@ -6716,15 +6728,15 @@ addEventListener('pagehide',()=>{if(R&&!NET&&DB())try{fetch(DB()+'/arena/rooms/'
 
 
 <style id="grow-attack-ice-look">
-/* Grow Attack visual pass: bright icy arena, understated useful HUD and controls. */
-#gag{background:#cfe2e9!important}
-#gahud{left:auto;right:12px;top:12px;max-width:min(250px,42vw);padding:9px 12px;background:rgba(76,105,116,.78);border:1px solid rgba(255,255,255,.75);border-radius:10px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35);box-shadow:0 3px 12px rgba(60,100,120,.12);font:800 13px/1.45 Arial,sans-serif}
-#gahud div:nth-child(2){color:#ffe36b!important;font-size:17px}
-#gaghost,#gajoy{border-color:rgba(255,255,255,.8);background:rgba(90,190,225,.18);box-shadow:0 2px 10px rgba(70,150,185,.12)}
-#gaghost:after{color:#47788c;text-shadow:0 1px 2px #fff}
-#gaknob{background:rgba(86,205,245,.82);border:2px solid #fff;box-shadow:0 2px 8px rgba(55,145,180,.25)}
-#gadash{background:linear-gradient(145deg,#65d5f6,#27aee0);color:#fff;border:2px solid #fff;box-shadow:0 3px 0 #368daf;text-shadow:0 1px 2px rgba(0,0,0,.3)}
-#gaduel{background:#ff91a8;color:#fff;border:2px solid #fff;border-radius:12px;box-shadow:0 3px 12px rgba(150,90,110,.2)}
-#gachat{position:absolute;left:12px;top:12px;z-index:7;padding:8px 12px;border:2px solid rgba(255,255,255,.95);border-radius:12px;background:rgba(255,255,255,.78);color:#31576a;font:800 13px Arial,sans-serif;box-shadow:0 2px 9px rgba(55,110,140,.16);backdrop-filter:blur(5px)}
+/* Grow Attack: black square arena; equipped ball skin remains the player's colour. */
+#gag{background:#050609!important}
+#gahud{left:auto;right:12px;top:12px;max-width:min(250px,42vw);padding:9px 12px;background:rgba(8,10,15,.9);border:1px solid #343b49;border-radius:9px;color:#f4f6fa;text-shadow:0 1px 3px #000;box-shadow:0 4px 18px rgba(0,0,0,.55);font:800 13px/1.45 Arial,sans-serif;backdrop-filter:blur(6px)}
+#gahud div:nth-child(2){color:#fff!important;font-size:17px}
+#gaghost,#gajoy{border-color:rgba(220,230,245,.62);background:rgba(25,30,40,.7);box-shadow:0 3px 16px rgba(0,0,0,.5)}
+#gaghost:after{color:#f1f3f7;text-shadow:0 1px 3px #000}
+#gaknob{background:rgba(95,110,135,.82);border:2px solid #dce4f2;box-shadow:0 2px 10px rgba(0,0,0,.55)}
+#gadash{background:linear-gradient(145deg,#343b49,#171b23);color:#fff;border:2px solid #687386;box-shadow:0 3px 0 #050609;text-shadow:0 1px 2px #000}
+#gaduel{background:#28202a;color:#fff;border:2px solid #a45b77;border-radius:9px;box-shadow:0 4px 16px rgba(0,0,0,.6)}
+#gachat{position:absolute;left:12px;top:12px;z-index:7;padding:8px 12px;border:1px solid #515b6d;border-radius:9px;background:rgba(10,13,19,.9);color:#f4f6fa;font:800 13px Arial,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
 </style>
 </body></html>
