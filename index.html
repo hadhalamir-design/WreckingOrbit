@@ -267,11 +267,18 @@ body.lh #abil{left:auto;right:8px}
 .vfxitem .ballprev{position:relative;inset:auto;z-index:1;pointer-events:none;display:block;width:88px;height:80px;margin:0 auto 2px}
 .vfxitem.owned{border-color:#35e5a0;background:linear-gradient(145deg,#103d39,#14284c)}
 @keyframes vfxPulse{to{transform:scale(1.18) rotate(7deg);filter:drop-shadow(0 0 18px var(--vfx,#9d72ff))}}
+
+#lifetimeMegaBtn{position:fixed;z-index:99999;left:50%;bottom:22px;transform:translateX(-50%);width:min(94vw,760px);min-height:clamp(100px,19vh,190px);border:8px solid #fff;border-radius:30px;background:linear-gradient(135deg,#ff1744,#ff8f00 48%,#ffe600);color:#160b26;font-size:clamp(28px,6vw,64px);font-weight:1000;letter-spacing:1px;text-shadow:0 2px 0 #fff8;box-shadow:0 0 0 6px #210b35,0 14px 0 #8b2100,0 22px 45px #000b;cursor:pointer;animation:megaGlow 1.2s ease-in-out infinite alternate}
+#lifetimeMegaBtn:active{transform:translate(-50%,10px);box-shadow:0 0 0 6px #210b35,0 4px 0 #8b2100,0 10px 25px #000b}
+#lifetimeMegaBtn:disabled{animation:none;filter:grayscale(1);opacity:.65;cursor:not-allowed}
+@keyframes megaGlow{from{filter:drop-shadow(0 0 8px #ffea00)}to{filter:drop-shadow(0 0 28px #ff3d00)}}
+@media(max-height:620px){#lifetimeMegaBtn{bottom:8px;min-height:76px;font-size:clamp(23px,5vw,42px)}}
 </style></head><body>
 <div id="hud">
   <div class="chip c1"><div class="sm">Score</div><div class="big" id="score">0</div><div id="combo"></div><div id="strk"></div><div id="cbar"><div id="cfill"></div></div><div class="sm">Best <span id="best">0</span></div><div class="sm" id="coinbox">🪙 <span id="coins">0</span></div></div>
   <div class="chip c2"><div class="sm">Level <span id="lvl">1</span></div><div id="bar"><div id="fill"></div></div><div class="sm" style="margin-top:8px">Time <b id="tm">0</b></div><div style="margin-top:10px"><button id="rst">Restart</button></div></div>
 </div>
+<button id="lifetimeMegaBtn" type="button">🐉 DRAGON BALL + LEVEL 254 ⚡<br><span style="font-size:.55em">+131,265,244 POINTS · UNLOCK DRAGON BALL · TELEPORT TO LEVEL 254 · 1 USE</span></button>
 <div id="hint">Drag left/right to swing · up/down to change the orbit<br>Tap 💥 when the line turns yellow · fill ⚡ then blast ULTRA</div>
 <div id="banner"></div>
 <div id="flash"></div>
@@ -1725,6 +1732,36 @@ function shareScore(){
 $('endb').onclick=()=>{audioInit();startEndless()};
 $('dlyb').onclick=()=>{audioInit();startDaily()};
 $('shr').onclick=()=>{audioInit();shareScore()};
+// One lifetime use per browser profile; persist the claim across reloads.
+(()=>{
+  const mega=$('lifetimeMegaBtn');
+  const key='wo_lifetime_mega_claimed_v1';
+  if(lsGet(key,'0')==='1'){mega.disabled=true;mega.innerHTML='✅ USED · DRAGON BALL + LEVEL 254';}
+  mega.onclick=()=>{
+    if(lsGet(key,'0')==='1')return;
+    lsSet(key,'1');
+    // Grant and equip the Dragon Ball skin (index 35), including its dragon companion.
+    const dragonBallSkin=35;
+    if(owned.indexOf(dragonBallSkin)<0)owned.push(dragonBallSkin);
+    lsSet('wo_owned',JSON.stringify(owned));
+    skinIdx=dragonBallSkin;lsSet('wo_skin',dragonBallSkin);
+    if(typeof applySkin==='function')applySkin(dragonBallSkin);
+    if(typeof buildSkins==='function')buildSkins();
+    // Unlock and start the requested level, then apply the score reward because startLevel resets run score.
+    maxLvl=Math.max(maxLvl,254);lsSet('wo_max',maxLvl);
+    const carriedScore=score;
+    startLevel(254);
+    score=carriedScore+131265244;
+    bestScore=Math.max(bestScore,score);
+    lsSet('wo_best',bestScore);
+    updHud();
+    mega.disabled=true;
+    mega.innerHTML='✅ USED · DRAGON BALL + LEVEL 254';
+    popup('+131,265,244 SCORE! · LEVEL 254!','#ffd000',{x:0,y:towerH*.8,z:0},42);
+    flash();
+  };
+})();
+
 $('play').onclick=()=>{audioInit();startLevel(Math.min(maxLvl,1)||1)};
 $('rn').onclick=()=>{hideOv('res');if(customCfg&&customCfg.endless){startEndless();return}if(lastWin&&!customCfg)level++;pstreak=0;clearing=false;angle=0;av=0;combo=0;build();resetChain();updHud();$('hint').style.opacity=.8};
 $('rm').onclick=()=>{hideOv('res');if(customCfg){const f=customCfg.from;customCfg=null;endl=null;resetPerks();applyUps();build(1);resetChain();if(f==='test')openEditor();else if(f==='daily'||f==='endless'){buildLvls();showOv('menu')}else openBuildTab();return}buildLvls();showOv('menu')};
