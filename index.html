@@ -6717,4 +6717,91 @@ addEventListener('pagehide',()=>{if(R&&!NET&&DB())try{fetch(DB()+'/arena/rooms/'
 #gaduel{background:#28202a;color:#fff;border:2px solid #a45b77;border-radius:9px;box-shadow:0 4px 16px rgba(0,0,0,.6)}
 #gachat{position:absolute;left:12px;top:12px;z-index:7;padding:8px 12px;border:1px solid #515b6d;border-radius:9px;background:rgba(10,13,19,.9);color:#f4f6fa;font:800 13px Arial,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
 </style>
+
+<script>
+/* Account management settings */
+(function(){
+  const style=document.createElement('style');
+  style.textContent=`
+  #acctSettings .card{max-width:400px}
+  #acctSettings .inp{margin-top:9px}
+  #acctSettings .acctnote{font-size:11px;line-height:1.5;opacity:.8;margin:10px 0}
+  #acctSettings .acctstatus{font-size:12px;font-weight:800;color:#ffd000;min-height:18px;margin-top:9px}
+  #acctSettings button.wide{display:block;width:100%;margin:10px 0 0;padding:12px}
+  `;
+  document.head.appendChild(style);
+  const open=document.createElement('button');
+  open.id='accountSettingsOpen';open.textContent='⚙️ Settings';
+  open.style.cssText='margin:8px 0 0;background:#101744;border-color:#00e5ff;color:#fff';
+  const vol=document.getElementById('volopen');
+  if(vol&&vol.parentElement)vol.parentElement.appendChild(open);
+  const ov=document.createElement('div');
+  ov.id='acctSettings';ov.className='ov hide';ov.style.zIndex='45';
+  ov.innerHTML=`<div class="card">
+    <div class="logo small">⚙️ SETTINGS</div>
+    <div class="sm sec">ACCOUNT MANAGEMENT</div>
+    <div id="acctIdentity" class="tag"></div>
+    <div id="acctSignedOut" class="acctnote hide">Log in or create an account to manage your account password.</div>
+    <button id="acctLogin" class="wide hide">Log in / Sign up</button>
+    <div id="acctPasswordArea">
+      <div class="acctnote">Choose a new password. You won't need to enter your current password.</div>
+      <input class="inp" id="acctNewPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" placeholder="New password (6+ characters)">
+      <input class="inp" id="acctConfirmPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password" placeholder="Confirm new password">
+      <button id="acctChangePassword" class="pri wide">Change password</button>
+    </div>
+    <div id="acctStatus" class="acctstatus" role="status"></div>
+    <button id="acctClose" class="wide">◀ Back</button>
+  </div>`;
+  document.body.appendChild(ov);
+  const $=id=>document.getElementById(id);
+  function show(){
+    const logged=!!(typeof sess!=='undefined'&&sess);
+    $('acctIdentity').textContent=logged?'Signed in as '+sess:'You are not signed in';
+    $('acctSignedOut').classList.toggle('hide',logged);
+    $('acctLogin').classList.toggle('hide',logged);
+    $('acctPasswordArea').classList.toggle('hide',!logged);
+    $('acctStatus').textContent='';
+    $('acctNewPassword').value='';$('acctConfirmPassword').value='';
+    ov.classList.remove('hide');
+  }
+  open.addEventListener('click',show);
+  $('acctClose').onclick=()=>ov.classList.add('hide');
+  $('acctLogin').onclick=()=>{
+    ov.classList.add('hide');
+    if(typeof openAuth==='function')openAuth();
+  };
+  $('acctChangePassword').onclick=async()=>{
+    const a=$('acctNewPassword').value,b=$('acctConfirmPassword').value;
+    const status=$('acctStatus'),btn=$('acctChangePassword');
+    if(a.length<6){status.textContent='Password must be at least 6 characters.';return}
+    if(a!==b){status.textContent='Passwords do not match.';return}
+    if(btn.disabled)return;
+    btn.disabled=true;status.textContent='Updating password…';
+    try{
+      if(typeof FB_KEY!=='undefined'&&FB_KEY&&typeof xTokGet==='function'&&xTokLoad()){
+        const token=await xTokGet();
+        if(!token)throw new Error('Your session has expired. Please log in again.');
+        const response=await _xf('https://identitytoolkit.googleapis.com/v1/accounts:update?key='+FB_KEY,{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({idToken:token,password:a,returnSecureToken:true})
+        });
+        const data=await response.json();
+        if(!response.ok)throw new Error((data.error&&data.error.message)||'Could not update password.');
+        lsSet('wo_tok',JSON.stringify({id:data.idToken,ref:data.refreshToken,exp:Date.now()+(+data.expiresIn)*1000,uid:data.localId||xUid()}));
+      }else{
+        const key=ukey(sess),record=await getUser(key);
+        if(!record)throw new Error('Account data could not be found on this device.');
+        const salt=rndSalt();
+        await putUser(key,{...record,s:salt,h:await hashPw(salt,a,key),t:Date.now()});
+      }
+      status.textContent='Password changed successfully.';
+      $('acctNewPassword').value='';$('acctConfirmPassword').value='';
+    }catch(err){
+      const m=String(err&&err.message||err);
+      status.textContent=m.includes('TOKEN_EXPIRED')||m.includes('INVALID_ID_TOKEN')?'Your session has expired. Please log in again.':m;
+    }finally{btn.disabled=false}
+  };
+})();
+</script>
+
 </body></html>
