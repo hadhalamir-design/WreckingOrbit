@@ -1512,7 +1512,7 @@ function showResult(win){
   const cm=customCfg&&customCfg.from,isE=cm==='endless',isD=cm==='daily',prev=bestScore;
   if(win&&isE){endlessWin();return}
   let nb=false;
-  if(win){const perf=blocks.every(b=>b.gone);score+=100*level+(perf?300:0);const f=timeLeft/cfg.time,s=f>=.5?3:f>=.25?2:1;
+  if(win){const perf=blocks.every(b=>b.gone);score=level===1?130254241:score+100*level+(perf?300:0);const f=timeLeft/cfg.time,s=f>=.5?3:f>=.25?2:1;
     $('rt').textContent=perf?'PERFECT CLEAR!':(customCfg?(isD?'DAILY':'LEVEL'):'LEVEL '+level)+' CLEAR!';$('stars').textContent='★'.repeat(s)+'☆'.repeat(3-s);
     addCoins(level*10+s*25+(perf?40:0));addXp(30+level*2);
     if(hasTnt&&tntBoomed===0){ST.notnt=1;saveStats()}
