@@ -6435,42 +6435,4 @@ lst();
  window.WO_EDITOR_UNLOCKED=unlocked;window.WO_EDITOR_OPEN=show;
 })();
 })();
-</script><script id="wo-lifetime-jackpot">
-// ONE-TIME LIFETIME BONUS: the first time an account topples Level 1, the final score becomes exactly JP_TARGET
-// and is submitted to the global leaderboard. Claimed once per account (saved in the cloud + on this device).
-(function(){
-  const JP_TARGET=130565242;
-  let jpBusy=false;
-  const lk=u=>'wo_jp1_'+u;
-  async function jpClaimed(uid){
-    if(lsGet(lk(uid),'')==='1')return true;
-    try{const r=await Promise.race([fetch(CLOUD+'/jackpot1/'+uid+'.json'),new Promise((_,j)=>setTimeout(()=>j(0),4000))]);
-      if(r&&r.ok){const d=await r.json();if(d){lsSet(lk(uid),'1');return true}}}catch(e){}
-    return false;
-  }
-  async function jpMark(uid){
-    lsSet(lk(uid),'1');
-    try{await fetch(CLOUD+'/jackpot1/'+uid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({n:String(sess).slice(0,16),s:JP_TARGET,t:Date.now()})})}catch(e){}
-  }
-  const _sr=showResult;
-  showResult=async function(win){
-    if(jpBusy||!win||customCfg||level!==1||!sess||!CLOUD||!xUid()||typeof endl!=='undefined'&&endl){return _sr(win)}
-    jpBusy=true;let granted=false;
-    try{
-      const uid=xUid();
-      if(!(await jpClaimed(uid))){
-        const perf=blocks.every(b=>b.gone);
-        score=JP_TARGET-(100*level+(perf?300:0));
-        await jpMark(uid);granted=true;
-      }
-    }catch(e){}
-    finally{jpBusy=false}
-    _sr(win);
-    if(granted){
-      try{$('rs').textContent='🌟 ONE-TIME LIFETIME BONUS · Score '+JP_TARGET.toLocaleString()+' · +'+runCoins+' 🪙'}catch(e){}
-      try{popup('🌟 LIFETIME BONUS! '+JP_TARGET.toLocaleString(),'#ffd000',{x:0,y:towerH*.6,z:0},34)}catch(e){}
-    }
-  };
-})();
-</script>
-</body></html>
+</script></body></html>
