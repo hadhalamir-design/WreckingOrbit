@@ -207,6 +207,7 @@ button{min-height:40px}
 .cm.me{margin-left:auto;background:rgba(0,229,255,.15);border-color:#00e5ff}
 .cm small{display:block;font-size:10px;opacity:.8;font-weight:800;margin-bottom:2px}
 .vb{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#1d9bf0;color:#fff;font-size:10px;font-weight:900;margin-left:5px;vertical-align:middle;flex:none}
+.vb.mod{background:#16c45a;color:#04210f;box-shadow:0 0 6px rgba(34,197,94,.85)}
 #cerr,#admsg{font-size:11px;font-weight:700;color:#ffd000;min-height:14px;margin-top:6px}
 #avlist{font-size:12px;margin-top:10px;text-align:left;opacity:.9}
 #blist{max-height:min(42vh,360px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-right:4px;scrollbar-width:thin;scrollbar-color:#00e5ff #101744}
@@ -1811,7 +1812,7 @@ async function refreshBuild(){
     const c=document.createElement('canvas');c.width=c.height=GN*5;drawThumb(c,lv.a,lv.p);
     const m=document.createElement('div');m.className='lm';
     const t=document.createElement('b');t.textContent=lv.name;
-    const sm=document.createElement('small'),bn=document.createElement('span');bn.textContent='by '+lv.by;sm.appendChild(bn);if(vs.has(ukey(lv.by)))sm.appendChild(vbadge());sm.appendChild(document.createTextNode(' · '+MAPS[lv.th].i+(lv.dc?SCI[lv.dc]:'')+' · 🧱 '+lv.n+(lv.an&&lv.an.some(v=>v)?' · 🎬':'')+(lv.gm===1?' · 🧊 Cube Rush':'')+' · '+DIFF[lv.df]+(lv.t?' · '+ago(lv.t):'')));
+    const sm=document.createElement('small'),bn=document.createElement('span');bn.textContent='by '+lv.by;sm.appendChild(bn);if(vs.has(ukey(lv.by)))sm.appendChild(vbadge(ukey(lv.by)));sm.appendChild(document.createTextNode(' · '+MAPS[lv.th].i+(lv.dc?SCI[lv.dc]:'')+' · 🧱 '+lv.n+(lv.an&&lv.an.some(v=>v)?' · 🎬':'')+(lv.gm===1?' · 🧊 Cube Rush':'')+' · '+DIFF[lv.df]+(lv.t?' · '+ago(lv.t):'')));
     m.appendChild(t);m.appendChild(sm);
     const p=document.createElement('span');p.textContent='▶';
     b.appendChild(c);b.appendChild(m);b.appendChild(p);
@@ -1819,7 +1820,7 @@ async function refreshBuild(){
     L.appendChild(b);
   });
 }
-function openBuildTab(){if(!sess){openAuth();return}hideOv('menu');hideOv('bld');hideOv('res');hideOv('auth');hideOv('soc');hideOv('chat');hideOv('adm');clearInterval(chatT);$('bwho').textContent='👤 '+sess;checkVerified([ukey(sess)]).then(v=>{if(v.has(ukey(sess)))$('bwho').appendChild(vbadge())}).catch(()=>{});showOv('bt');refreshBuild()}
+function openBuildTab(){if(!sess){openAuth();return}hideOv('menu');hideOv('bld');hideOv('res');hideOv('auth');hideOv('soc');hideOv('chat');hideOv('adm');clearInterval(chatT);$('bwho').textContent='👤 '+sess;checkVerified([ukey(sess)]).then(v=>{if(v.has(ukey(sess)))$('bwho').appendChild(vbadge(ukey(sess)))}).catch(()=>{});showOv('bt');refreshBuild()}
 function edCount(){return edH.reduce((a,b)=>a+b,0)}
 function edDrawCell(i){
   const h=edH[i],c=edCells[i],p=edP[i],s=edS[i];
@@ -2086,7 +2087,7 @@ async function renderSoc(){
   L.textContent='';
   keys.forEach(k=>{
     const row=document.createElement('div');row.className='ur';
-    const nm=document.createElement('b');nm.textContent='👤 '+k;if(vs.has(k))nm.appendChild(vbadge());row.appendChild(nm);
+    const nm=document.createElement('b');nm.textContent='👤 '+k;if(vs.has(k))nm.appendChild(vbadge(k));row.appendChild(nm);
     const add=(label,act,on)=>{
       const b=document.createElement('button');b.textContent=label;if(on)b.className='on';
       b.onclick=async()=>{audioInit();if(act==='chat'){openChat(k);return}document.querySelectorAll('#slist button').forEach(x=>x.disabled=true);
@@ -2109,8 +2110,9 @@ async function renderSoc(){
 // Owner accounts are always verified. Edit this list to change who the owner is.
 const VERIFY_OWNERS=['duck'];
 const VERIFY_FOLLOWERS=2000,VERIFY_FRIENDS=10000; // automatic: reaching either one verifies a player
-let vSet=null,vAt=0,vAuto={};
-function vbadge(){const e=document.createElement('span');e.className='vb';e.title='Verified';e.textContent='✔';return e}
+let vSet=null,vAt=0,vAuto={},modSet=new Set(VERIFY_OWNERS);
+function isModKey(k){return modSet.has(k)||VERIFY_OWNERS.indexOf(k)>=0}
+function vbadge(k){const e=document.createElement('span'),m=!!k&&isModKey(k);e.className=m?'vb mod':'vb';e.title=m?'Moderator':'Verified';e.textContent='✔';return e}
 async function loadVerified(){
   if(vSet&&Date.now()-vAt<60000)return;
   const set=new Set(VERIFY_OWNERS);
@@ -2120,6 +2122,9 @@ async function loadVerified(){
     else d=JSON.parse(lsGet('wo_ver','{}'));
     if(d&&typeof d==='object')Object.keys(d).forEach(k=>{if(d[k]&&validUser(k))set.add(k)});
   }catch(e){}
+  const ms=new Set(VERIFY_OWNERS);
+  try{if(CLOUD){const r=await fetch(CLOUD+'/mods.json',{raw:1});if(r.ok){const m=await r.json();if(m&&typeof m==='object')Object.keys(m).forEach(k=>{if(m[k]===true&&validUser(k))ms.add(ukey(k))})}}}catch(e){}
+  ms.forEach(k=>set.add(k));modSet=ms;
   vSet=set;vAt=Date.now();
 }
 async function cntOf(k,f){
@@ -2154,11 +2159,10 @@ async function showVerList(){
 async function setVerified(on){
   const k=ukey($('auv').value.trim()),sec=$('asec').value.trim(),m=$('admsg');
   if(!validUser(k)){m.textContent='Type a valid username';return}
-  if(CLOUD&&!sec){m.textContent='Paste your secret';return}
   m.textContent='Please wait…';
   try{
     if(on&&!(await getUser(k))){m.textContent='No player with that username';return}
-    if(CLOUD){const r=await fetch(CLOUD+'/verified/'+k+'.json?auth='+encodeURIComponent(sec),on?{method:'PUT',body:'true'}:{method:'DELETE'});
+    if(CLOUD){const r=await fetch(CLOUD+'/verified/'+k+'.json'+(sec?'?auth='+encodeURIComponent(sec):''),on?{method:'PUT',body:'true'}:{method:'DELETE'});
       if(!r.ok){m.textContent=r.status===401?'Wrong database secret (or rules block it)':'Could not save';return}}
     else{let d={};try{d=JSON.parse(lsGet('wo_ver','{}'))||{}}catch(e){}if(on)d[k]=true;else delete d[k];lsSet('wo_ver',JSON.stringify(d))}
     vAt=0;m.textContent=on?k+' is now verified ✔':'Removed verification from '+k;showVerList();
@@ -2184,7 +2188,7 @@ async function chatSend(pk,rec){
 }
 function openChat(k){
   chatWith=k;chatSig='';hideOv('soc');showOv('chat');
-  const h=$('chname');h.textContent='💬 '+k;checkVerified([k]).then(v=>{if(v.has(k)&&chatWith===k)h.appendChild(vbadge())}).catch(()=>{});
+  const h=$('chname');h.textContent='💬 '+k;checkVerified([k]).then(v=>{if(v.has(k)&&chatWith===k)h.appendChild(vbadge(k))}).catch(()=>{});
   $('cmsgs').textContent='Loading…';$('cerr').textContent='';
   renderChat(true);clearInterval(chatT);chatT=setInterval(()=>{if(!document.hidden)renderChat()},3000);
 }
@@ -2204,7 +2208,7 @@ async function renderChat(force){
   if(!list.length){const d=document.createElement('div');d.className='tag';d.style.fontSize='12px';d.textContent='No messages yet. Say hi 👋';box.appendChild(d)}
   list.forEach(m=>{
     const by=ukey(m.by),d=document.createElement('div');d.className='cm'+(by===me?' me':'');
-    const sm=document.createElement('small');sm.textContent=cleanTxt(m.by,'?',16);if(vs.has(by))sm.appendChild(vbadge());
+    const sm=document.createElement('small');sm.textContent=cleanTxt(m.by,'?',16);if(vs.has(by))sm.appendChild(vbadge(by));
     const t=document.createElement('span');t.style.whiteSpace='pre-wrap';t.textContent=cleanTxt(m.txt,'',200);
     d.appendChild(sm);d.appendChild(t);box.appendChild(d);
   });
@@ -2923,7 +2927,7 @@ async function refreshBuild(){
     const c=document.createElement('canvas');c.width=c.height=GN*5;drawThumb(c,lv.a,lv.p);
     const m=document.createElement('div');m.className='lm';
     const t=document.createElement('b');t.textContent=lv.name;
-    const sm=document.createElement('small'),bn=document.createElement('span');bn.textContent='by '+lv.by;sm.appendChild(bn);if(vs.has(ukey(lv.by)))sm.appendChild(vbadge());sm.appendChild(document.createTextNode(' · '+MAPS[lv.th].i+(lv.dc?SCI[lv.dc]:'')+' · 🧱 '+lv.n+(lv.an&&lv.an.some(v=>v)?' · 🎬':'')+(lv.gm===1?' · 🧊 Cube Rush':'')+' · '+DIFF[lv.df]+(lv.t?' · '+ago(lv.t):'')));
+    const sm=document.createElement('small'),bn=document.createElement('span');bn.textContent='by '+lv.by;sm.appendChild(bn);if(vs.has(ukey(lv.by)))sm.appendChild(vbadge(ukey(lv.by)));sm.appendChild(document.createTextNode(' · '+MAPS[lv.th].i+(lv.dc?SCI[lv.dc]:'')+' · 🧱 '+lv.n+(lv.an&&lv.an.some(v=>v)?' · 🎬':'')+(lv.gm===1?' · 🧊 Cube Rush':'')+' · '+DIFF[lv.df]+(lv.t?' · '+ago(lv.t):'')));
     m.appendChild(t);m.appendChild(sm);
     const p=document.createElement('span');p.textContent='▶';
     b.appendChild(c);b.appendChild(m);
@@ -4352,49 +4356,135 @@ function filterBad(s){return String(s==null?'':s).replace(BAD_RX,(a,pre,w)=>pre+
 const _ctOrig=cleanTxt;
 cleanTxt=function(v,d,n){return _ctOrig(filterBad(v),d,n)};
 
-// ---------- 2) BANS ----------
-let banSet=new Set(),banAt=0;
-async function loadBans(force){
-  if(!force&&Date.now()-banAt<30000)return banSet;
-  try{
-    let d;
-    if(CLOUD){const r=await fetch(CLOUD+'/banned.json');if(r.ok)d=await r.json()}
-    else d=JSON.parse(lsGet('wo_banned','{}'));
-    const s=new Set();
-    if(d&&typeof d==='object')Object.keys(d).forEach(k=>{if(d[k]&&validUser(k))s.add(k)});
-    banSet=s;banAt=Date.now();
-  }catch(e){}
-  return banSet;
+// ---------- 2) BANS: length, moderator message, leaderboard bans, ban waves ----------
+const BAN_LENS=[['1 hour',3600000],['6 hours',21600000],['1 day',86400000],['3 days',259200000],['7 days',604800000],['30 days',2592000000],['Permanent',0]];
+let banMap={},lbMap={},banAt=0;
+function rawTxt(v,n){return String(v==null?'':v).replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,n)}
+function activeRec(r){
+  if(!r)return null;
+  if(r===true)return{u:0,r:'',by:'',t:0};
+  if(typeof r!=='object')return null;
+  const u=+r.u||0;
+  if(u===0||u>Date.now())return{u:u,r:String(r.r||''),by:String(r.by||''),t:+r.t||0};
+  return null;
 }
-async function isBanned(n){return(await loadBans()).has(ukey(n))}
-async function setBan(key,on,uid){
-  if(VERIFY_OWNERS.indexOf(key)>=0)throw 'You cannot ban an owner';
-  if(CLOUD){
-    const sec=$('msec').value.trim();if(!sec)throw 'Paste the secret first';
-    const a='?auth='+encodeURIComponent(sec);
-    let r=await fetch(CLOUD+'/banned/'+key+'.json'+a,on?{method:'PUT',body:'true'}:{method:'DELETE'});
-    if(!r.ok)throw r.status===401?'Wrong database secret':'Could not save';
-    if(uid&&/^[A-Za-z0-9]{10,40}$/.test(uid))await fetch(CLOUD+'/bannedUid/'+uid+'.json'+a,on?{method:'PUT',body:'true'}:{method:'DELETE'});
+function fmtLeft(u){
+  if(!u)return 'permanent';
+  const m=Math.max(1,Math.ceil((u-Date.now())/60000));
+  if(m<60)return m+' min left';
+  const h=Math.ceil(m/60);
+  return h<48?h+' h left':Math.ceil(h/24)+' days left';
+}
+async function dbJson(path){const r=await fetch(CLOUD+path,{raw:1});if(!r.ok)throw 0;return r.json()}
+async function loadBans(force){
+  if(!force&&Date.now()-banAt<30000)return banMap;
+  try{
+    const res=await Promise.all([dbJson('/banned.json'),dbJson('/lbBan.json')]);
+    banMap=(res[0]&&typeof res[0]==='object')?res[0]:{};
+    lbMap=(res[1]&&typeof res[1]==='object')?res[1]:{};
+    banAt=Date.now();
+  }catch(e){}
+  return banMap;
+}
+function banInfo(n){return activeRec(banMap[ukey(n)])}
+function lbInfo(n){return activeRec(lbMap[ukey(n)])}
+async function isBanned(n){await loadBans();return !!banInfo(n)}
+function banText(r){return '🚫 Banned ('+(r.u?fmtLeft(r.u):'permanent')+')'+(r.r?' · Moderator message: '+r.r:'')}
+function isOwnerKey(k){return VERIFY_OWNERS.indexOf(k)>=0}
+function staffName(){return validUser(sess)?sess:'owner'}
+
+// moderator actions: signed-in mods/owner use their own login (the database rules check it). The secret is optional.
+const msecV=()=>{const e=document.getElementById('msec');return e?e.value.trim():''};
+const authQ=()=>msecV()?'?auth='+encodeURIComponent(msecV()):'';
+const NOPE='Not allowed: sign in as a moderator (or paste the secret)';
+async function dbPut(path,val){
+  const r=await fetch(CLOUD+path+'.json'+authQ(),{method:'PUT',body:JSON.stringify(val)});
+  if(!r.ok)throw(r.status===401||r.status===403)?NOPE:'Could not save';
+}
+async function dbDel(path){
+  const r=await fetch(CLOUD+path+'.json'+authQ(),{method:'DELETE'});
+  if(!r.ok)throw(r.status===401||r.status===403)?NOPE:'Could not delete';
+}
+function mkRec(len,msg){
+  const rec={t:Date.now(),u:len?Date.now()+len:0,by:staffName()};
+  const r=rawTxt(msg,150);if(r)rec.r=r;
+  return rec;
+}
+async function setBan(key,on,o){
+  o=o||{};
+  if(isOwnerKey(key))throw 'You cannot ban an owner';
+  if(on&&isModKey(key)&&!isOwnerKey(ukey(sess)))throw 'Only an owner can ban a moderator';
+  const goodUid=o.uid&&/^[A-Za-z0-9]{10,40}$/.test(o.uid);
+  if(on){
+    const rec=mkRec(+o.len||0,o.msg);
+    await dbPut('/banned/'+key,rec);
+    if(goodUid)await dbPut('/bannedUid/'+o.uid,rec);
   }else{
-    let d={};try{d=JSON.parse(lsGet('wo_banned','{}'))||{}}catch(e){}
-    if(on)d[key]=true;else delete d[key];lsSet('wo_banned',JSON.stringify(d));
+    await dbDel('/banned/'+key);
+    if(goodUid)await dbDel('/bannedUid/'+o.uid);
   }
   banAt=0;await loadBans(true);
 }
-async function delLevel(lv){
-  if(CLOUD){
-    const sec=$('msec').value.trim();if(!sec)throw 'Paste the secret first';
-    const r=await fetch(CLOUD+'/levels/'+lv.id+'.json?auth='+encodeURIComponent(sec),{method:'DELETE'});
-    if(!r.ok)throw r.status===401?'Wrong database secret':'Could not delete';
-  }else{
-    let m=[];try{m=JSON.parse(lsGet('wo_mylv','[]'))||[]}catch(e){}
-    m.splice(+String(lv.id).slice(1),1);lsSet('wo_mylv',JSON.stringify(m));
-  }
+async function purgeBoards(key){
+  try{
+    const S=await dbJson('/scores.json');
+    for(const uid of Object.keys(S||{}))if(S[uid]&&ukey(S[uid].n)===key)await dbDel('/scores/'+uid);
+    const L=await dbJson('/lb.json');
+    for(const m of Object.keys(L||{}))for(const uid of Object.keys(L[m]||{}))if(L[m][uid]&&ukey(L[m][uid].n)===key)await dbDel('/lb/'+m+'/'+uid);
+    await dbDel('/daily/'+dayStr(new Date())+'/'+key);
+  }catch(e){}
 }
+async function setLbBan(key,on,o){
+  o=o||{};
+  if(isOwnerKey(key))throw 'You cannot ban an owner';
+  if(on&&isModKey(key)&&!isOwnerKey(ukey(sess)))throw 'Only an owner can ban a moderator';
+  if(on){const rec=mkRec(+o.len||0,o.msg);await dbPut('/lbBan/'+key,rec);if(!rec.u)await purgeBoards(key)}
+  else await dbDel('/lbBan/'+key);
+  banAt=0;await loadBans(true);
+}
+async function delLevel(lv){await dbDel('/levels/'+lv.id)}
+async function sendModMsg(key,txt){
+  const t=rawTxt(txt,200);if(!t)throw 'Type the moderator message first';
+  const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  await dbPut('/modmsg/'+key+'/'+id,{txt:t,by:staffName(),t:Date.now()});
+}
+async function setMod(key,on){
+  if(!isOwnerKey(ukey(sess))&&!msecV())throw 'Only an owner can change moderators';
+  if(on){
+    if(!validUser(key))throw 'Type a valid username';
+    if(!(await getUser(key)))throw 'No player with that username';
+    await dbPut('/mods/'+key,true);
+  }else await dbDel('/mods/'+key);
+  vAt=0;await loadVerified();
+}
+
+// leaderboards: hide banned / leaderboard-banned players everywhere the game reads a board
+const _xfBoards=window.fetch;
+window.fetch=async function(u,o){
+  const res=await _xfBoards(u,o);
+  try{
+    if(typeof u==='string'&&CLOUD&&u.indexOf(CLOUD)===0&&!(o&&o.raw)&&(!o||!o.method||o.method==='GET')&&res.ok&&
+       /^\/(scores|lb\/[a-z]+|daily\/[0-9-]+)\.json(\?|$)/.test(u.slice(CLOUD.length))){
+      const d=await res.clone().json();
+      if(d&&typeof d==='object'){
+        await loadBans();
+        const out={};let ch=false;
+        Object.keys(d).forEach(k=>{
+          const v=d[k],n=(v&&typeof v==='object')?ukey(v.n):'';
+          if(n&&(banInfo(n)||lbInfo(n)))ch=true;else out[k]=v;
+        });
+        if(ch)return new Response(JSON.stringify(out),{status:200,headers:{'Content-Type':'application/json'}});
+      }
+    }
+  }catch(e){}
+  return res;
+};
+
+// levels from banned players are hidden
 const _flRaw=fetchLevels;
 fetchLevels=async function(){
-  const res=await _flRaw(),b=await loadBans();
-  res.list=res.list.filter(l=>!b.has(ukey(l.by)));
+  const res=await _flRaw();await loadBans();
+  res.list=res.list.filter(l=>!banInfo(l.by));
   return res;
 };
 const _saBan=submitAuth;
@@ -4402,32 +4492,85 @@ submitAuth=async function(){
   if(!$('tosok').checked){$('tosrow').classList.add('err');setAMsg('Tick the box to agree to the Terms of Service');return}
   const nm=$('auser').value.trim();
   if(aMode==='signup'&&filterBad(nm)!==nm){setAMsg('That username is not allowed');return}
-  if(validUser(nm)&&await isBanned(nm)){setAMsg('🚫 This account is banned');return}
+  if(validUser(nm)){await loadBans(true);const bi=banInfo(nm);if(bi){setAMsg(banText(bi));return}}
   return _saBan();
 };
 const _plBan=publishLevel;
 publishLevel=async function(){
-  if(sess&&await isBanned(sess)){setEdMsg('🚫 Your account is banned');return}
+  if(sess){await loadBans();const bi=banInfo(sess);if(bi){setEdMsg(banText(bi));return}}
   return _plBan();
 };
 const _scBan=sendChat;
 sendChat=async function(){
-  if(sess&&await isBanned(sess)){$('cerr').textContent='🚫 Your account is banned';return}
+  if(sess){await loadBans();const bi=banInfo(sess);if(bi){$('cerr').textContent=banText(bi);return}}
   return _scBan();
 };
+
+// ---------- ban-wave word scan (usernames + level names) ----------
+const WAVE_WORDS=['fuck','shit','bitch','asshole','bastard','dick','cock','pussy','cunt','whore','slut','nigger','nigga','fag','faggot','retard','wanker','twat','motherfucker','porn','rape','nazi'];
+const WAVE_SAFE=['grape','drape','scrape','therapeutic','peacock','cocktail','cockpit','cockatoo','dickens','dickson','hancock','shiitake','scunthorpe','assassin','classic','bassist','shitake'];
+function normBad(s){
+  s=String(s||'').toLowerCase().replace(/[@4]/g,'a').replace(/3/g,'e').replace(/[1!|]/g,'i').replace(/0/g,'o').replace(/[$5]/g,'s').replace(/7/g,'t').replace(/[^a-z]/g,'');
+  WAVE_SAFE.forEach(w=>{s=s.split(w).join('')});
+  return s;
+}
+function badHit(txt,words){
+  const s=normBad(txt),s2=s.replace(/(.)\1+/g,'$1');
+  for(const w of words){if(s.includes(w)||s2.includes(w.replace(/(.)\1+/g,'$1')))return w}
+  return '';
+}
+
+// ---------- player side: moderator messages ----------
+function woToast(text,ms){
+  const t=document.createElement('div');t.textContent=text;
+  t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#ff3b5c;color:#fff;padding:10px 16px;border:3px solid #000;box-shadow:4px 4px 0 #000;font:bold 15px sans-serif;z-index:99;border-radius:8px;max-width:90vw;text-align:center';
+  document.body.appendChild(t);setTimeout(()=>t.remove(),ms||3500);
+}
+function showModPop(msgs,done){
+  let w=document.getElementById('modpop');if(w)w.remove();
+  w=document.createElement('div');w.id='modpop';w.className='ov';w.style.zIndex=95;
+  const c=document.createElement('div');c.className='card';c.style.maxWidth='420px';
+  const h=document.createElement('div');h.className='logo small';h.textContent='🛡 MESSAGE FROM A MODERATOR';c.appendChild(h);
+  msgs.forEach(m=>{
+    const d=document.createElement('div');d.className='ur';d.style.display='block';
+    const b=document.createElement('b');b.style.cssText='display:block;white-space:normal;overflow:visible';b.textContent=String(m.txt).slice(0,200);
+    const s=document.createElement('small');s.textContent='from '+String(m.by||'a moderator').slice(0,16);
+    b.appendChild(s);d.appendChild(b);c.appendChild(d);
+  });
+  const ok=document.createElement('button');ok.className='pri';ok.style.cssText='display:block;width:100%;margin:12px 0 0';ok.textContent='OK, got it';
+  ok.onclick=()=>{w.remove();try{done()}catch(e){}};
+  c.appendChild(ok);w.appendChild(c);document.body.appendChild(w);
+}
+async function checkModMsgs(){
+  if(!sess||!xUid())return;
+  try{
+    const k=ukey(sess),r=await fetch(CLOUD+'/modmsg/'+k+'.json',{raw:1});
+    if(!r.ok)return;
+    const d=await r.json();if(!d||typeof d!=='object')return;
+    const ids=Object.keys(d).filter(i=>d[i]&&typeof d[i].txt==='string').sort();
+    if(!ids.length)return;
+    showModPop(ids.map(i=>d[i]),()=>ids.forEach(i=>fetch(CLOUD+'/modmsg/'+k+'/'+i+'.json',{method:'DELETE'})));
+  }catch(e){}
+}
 
 // ---------- 3) MOD MENU UI ----------
 (function(){
   const st=document.createElement('style');
-  st.textContent=`#mod .card{max-width:440px}
+  st.textContent=`#mod .card{max-width:460px}
 #mod .pri,#mod button.bk{display:block;width:100%;margin:10px 0 0;font-size:15px;padding:11px}
 #mmsg{font-size:12px;font-weight:700;color:#ffd000;min-height:14px;margin-top:6px}
-#mlist{max-height:44vh;overflow-y:auto;touch-action:pan-y}
-#mtabs{display:flex;gap:4px;margin-top:10px}
-#mtabs button{flex:1;margin:0;padding:7px 2px;font-size:11px;min-height:0;box-shadow:2px 2px 0 #000}
+#mlist{max-height:40vh;overflow-y:auto;touch-action:pan-y}
+#mtabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+#mtabs button{flex:1 1 30%;margin:0;padding:7px 2px;font-size:11px;min-height:0;box-shadow:2px 2px 0 #000}
 #mtabs button.on{background:#ffd000;color:#070b2a}
-.ur small{display:block;font-size:10px;opacity:.75;font-weight:600}
+#mlen,#mbmode{display:block;width:100%;box-sizing:border-box;margin:8px 0 0;padding:9px;background:#101744;color:#fff;border:2px solid #00e5ff;border-radius:4px;font:inherit;font-size:13px;font-weight:700}
+#mwho{font-size:12px}
+#mod details{margin-top:8px;font-size:11px;opacity:.85;text-align:left}
+.ur small{display:block;font-size:10px;opacity:.75;font-weight:600;white-space:normal}
 .ur .x{background:#ff3b5c;color:#fff}
+.ur input[type=checkbox]{flex:none;width:18px;height:18px}
+.ur{flex-wrap:wrap}
+.ur>b{min-width:90px}
 /* Animated game interface: menus, cards, controls, tabs and popups */
 @keyframes woUiEnter{from{opacity:0;transform:translateY(14px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes woModalEnter{0%{opacity:0;transform:translateY(22px) scale(.94)}70%{transform:translateY(-3px) scale(1.01)}100%{opacity:1;transform:translateY(0) scale(1)}}
@@ -4446,19 +4589,27 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
   document.head.appendChild(st);
   const w=document.createElement('div');w.id='mod';w.className='ov hide';w.style.zIndex=17;
   w.innerHTML='<div class="card"><div class="logo small">🛡 MOD MENU</div>'+
-   '<div class="tag" style="font-size:12px">Needed for ban / delete: your secret (kept in memory only, never saved).</div>'+
-   '<input class="inp" id="msec" type="password" placeholder="secret" autocomplete="off">'+
-   '<div id="mtabs"><button data-t="levels" class="on">Levels</button><button data-t="users">Players</button><button data-t="banned">Banned</button></div>'+
+   '<div class="tag" id="mwho" style="font-size:12px"></div>'+
+   '<select id="mlen" title="Ban length"></select>'+
+   '<input class="inp" id="mreason" maxlength="150" placeholder="Moderator message (shown to the player)" autocomplete="off">'+
+   '<div id="mtabs"><button data-t="levels" class="on">Levels</button><button data-t="users">Players</button><button data-t="boards">🏆 Boards</button><button data-t="banned">Banned</button><button data-t="wave">🌊 Ban wave</button><button data-t="mods" id="mtmods">✔ Mods</button></div>'+
+   '<select id="mbmode" style="display:none"></select>'+
    '<input class="inp" id="mq" maxlength="20" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false">'+
    '<div id="mmsg"></div><div id="mlist"></div>'+
+   '<details><summary>Owner secret (optional)</summary><input class="inp" id="msec" type="password" placeholder="database secret (only if you are not signed in as a moderator)" autocomplete="off"></details>'+
    '<button class="bk" id="mback">◀ Back</button></div>';
   document.body.appendChild(w);
+  BAN_LENS.forEach(l=>{const o=document.createElement('option');o.value=l[1];o.textContent='⏱ Ban length: '+l[0];$('mlen').appendChild(o)});
+  $('mlen').value='86400000';
+  [['overall','Overall'],['classic','Classic'],['endless','Endless'],['daily','Daily (today)'],['cube','Cube Rush'],['keyrun','Key Run'],['brick','Brick'],['meteor','Meteor'],['hop','Sky Hop']].forEach(m=>{const o=document.createElement('option');o.value=m[0];o.textContent='🏆 '+m[1];$('mbmode').appendChild(o)});
   const b=document.createElement('button');b.id='bmod';b.className='pri hide';b.textContent='🛡 Mod menu';
-  b.style.cssText='background:#ff3b5c;color:#fff';
+  b.style.cssText='background:#16c45a;color:#04210f';
   $('bback').before(b);
 
-  let tab='levels',rid=0,qT=0;
+  let tab='levels',rid=0,qT=0,waveHits=null;
   const msg=t=>{$('mmsg').textContent=t};
+  const len=()=>+$('mlen').value||0;
+  const note=()=>$('mreason').value;
   function arm(btn,label,fn){
     let a=0;btn.textContent=label;
     btn.onclick=async()=>{
@@ -4469,63 +4620,170 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
     };
     return btn;
   }
-  function row(title,sub,btns){
+  function act(btn,label,fn){
+    btn.textContent=label;
+    btn.onclick=async()=>{
+      btn.disabled=true;msg('Working…');
+      try{await fn();msg('Done ✔');tone(520,.08,'triangle',.12,1.3)}catch(e){msg(typeof e==='string'?e:'Something went wrong')}
+      btn.disabled=false;
+    };
+    return btn;
+  }
+  function row(title,sub,btns,mod){
     const r=document.createElement('div');r.className='ur';
     const t=document.createElement('b');t.textContent=title;
+    if(mod)t.appendChild(vbadge(mod));
     if(sub){const s=document.createElement('small');s.textContent=sub;t.appendChild(s)}
     r.appendChild(t);btns.forEach(x=>r.appendChild(x));return r;
   }
   function mkBtn(cls){const x=document.createElement('button');if(cls)x.className=cls;return x}
+  const recSub=r=>fmtLeft(r.u)+(r.by?' · by '+r.by:'')+(r.r?' · “'+r.r+'”':'');
+  function banBtns(k,uid,btns){
+    if(isOwnerKey(k))return;
+    const bi=banInfo(k),li=lbInfo(k),staff=isModKey(k);
+    if(staff&&!isOwnerKey(ukey(sess)))return;
+    btns.push(arm(mkBtn(bi?'':'x'),bi?'Unban':'🚫 Ban',()=>setBan(k,!bi,{len:len(),msg:note(),uid:uid})));
+    btns.push(arm(mkBtn(),li?'Unhide LB':'🏆 LB ban',()=>setLbBan(k,!li,{len:len(),msg:note()})));
+  }
+  const status=k=>{const a=[],bi=banInfo(k),li=lbInfo(k);if(bi)a.push('BANNED '+fmtLeft(bi.u));if(li)a.push('LB-BANNED '+fmtLeft(li.u));if(isOwnerKey(k))a.push('owner');else if(isModKey(k))a.push('moderator');return a.join(' · ')};
+
   async function render(){
     const id=++rid,L=$('mlist'),q=ukey($('mq').value.trim());
+    $('mbmode').style.display=tab==='boards'?'block':'none';
+    $('mq').style.display=(tab==='wave'||tab==='mods')?'none':'block';
     L.textContent='Loading…';
-    const bans=await loadBans(true);if(id!==rid)return;
+    await loadBans(true);if(id!==rid)return;
+    await loadVerified();if(id!==rid)return;
     const out=[];
     try{
       if(tab==='levels'){
         const res=await _flRaw();if(id!==rid)return;
         res.list.filter(l=>!q||l.name.toLowerCase().includes(q)||ukey(l.by).includes(q)).forEach(lv=>{
-          const k=ukey(lv.by),bn=bans.has(k),btns=[];
+          const k=ukey(lv.by),btns=[];
           btns.push(arm(mkBtn('x'),'🗑 Delete',()=>delLevel(lv)));
-          if(VERIFY_OWNERS.indexOf(k)<0)btns.push(arm(mkBtn(),bn?'Unban':'🚫 Ban',()=>setBan(k,!bn,lv.uid)));
-          out.push(row(lv.name,'by '+lv.by+(bn?' · BANNED':'')+' · 🧱 '+lv.n,btns));
+          banBtns(k,lv.uid,btns);
+          out.push(row(lv.name,'by '+lv.by+' · 🧱 '+lv.n+(status(k)?' · '+status(k):''),btns));
         });
         if(!out.length)msg(q?'No levels match.':'No levels.');
       }else if(tab==='users'){
         const all=(await allUsers()).filter(k=>!q||k.includes(q)).sort().slice(0,60);if(id!==rid)return;
         all.forEach(k=>{
-          const bn=bans.has(k),btns=[];
-          if(VERIFY_OWNERS.indexOf(k)<0)btns.push(arm(mkBtn(bn?'':'x'),bn?'Unban':'🚫 Ban',()=>setBan(k,!bn)));
-          out.push(row('👤 '+k,bn?'BANNED':(VERIFY_OWNERS.indexOf(k)>=0?'owner':''),btns));
+          const btns=[];
+          btns.push(act(mkBtn(),'✉ Message',()=>sendModMsg(k,note())));
+          banBtns(k,'',btns);
+          out.push(row('👤 '+k,status(k),btns,isModKey(k)?k:''));
         });
         if(!out.length)msg('No players found.');
-      }else{
-        [...bans].filter(k=>!q||k.includes(q)).sort().forEach(k=>out.push(row('🚫 '+k,'',[arm(mkBtn(),'Unban',()=>setBan(k,false))])));
+      }else if(tab==='boards'){
+        const mode=$('mbmode').value;
+        const url=mode==='overall'?'/scores.json':mode==='daily'?'/daily/'+dayStr(new Date())+'.json':'/lb/'+mode+'.json';
+        const data=await dbJson(url);if(id!==rid)return;
+        Object.entries(data||{}).filter(e=>e[1]&&typeof e[1].s==='number'&&(!q||ukey(e[1].n).includes(q))).sort((a,b)=>b[1].s-a[1].s).slice(0,40).forEach((e,i)=>{
+          const key=e[0],v=e[1],k=ukey(v.n),btns=[];
+          const path=mode==='overall'?'/scores/'+key:mode==='daily'?'/daily/'+dayStr(new Date())+'/'+key:'/lb/'+mode+'/'+key;
+          btns.push(arm(mkBtn('x'),'🗑 Remove',()=>dbDel(path)));
+          if(validUser(k)&&!isOwnerKey(k)&&!(isModKey(k)&&!isOwnerKey(ukey(sess)))){const li=lbInfo(k);btns.push(arm(mkBtn(),li?'Unhide LB':'🏆 LB ban',()=>setLbBan(k,!li,{len:len(),msg:note()})))}
+          out.push(row('#'+(i+1)+' '+String(v.n||'?').slice(0,16)+' · '+Math.floor(v.s).toLocaleString(),status(k),btns));
+        });
+        if(!out.length)msg('No scores on this board.');
+      }else if(tab==='banned'){
+        Object.keys(banMap).filter(k=>!q||k.includes(q)).sort().forEach(k=>{
+          const r=banMap[k],a=activeRec(r);
+          out.push(row('🚫 '+k,a?recSub(a):'expired',[arm(mkBtn(),a?'Unban':'Clear',()=>setBan(k,false))]));
+        });
+        Object.keys(lbMap).filter(k=>!q||k.includes(q)).sort().forEach(k=>{
+          const a=activeRec(lbMap[k]);
+          out.push(row('🏆 '+k+' (leaderboard)',a?recSub(a):'expired',[arm(mkBtn(),a?'Unhide':'Clear',()=>setLbBan(k,false))]));
+        });
         if(!out.length)msg('Nobody is banned.');
+      }else if(tab==='mods'){
+        const inp=document.createElement('input');inp.className='inp';inp.id='mnew';inp.maxLength=16;inp.placeholder='username to make a moderator';inp.autocomplete='off';inp.autocapitalize='off';
+        const add=document.createElement('button');add.className='pri';add.style.cssText='display:block;width:100%;margin:8px 0 0;font-size:14px;padding:10px';
+        act(add,'✔ Make moderator',async()=>{await setMod(ukey(inp.value.trim()),true);inp.value='';render()});
+        const hd=document.createElement('div');hd.className='tag';hd.style.cssText='font-size:12px;margin-top:10px';hd.textContent='Moderators get the green ✔ badge and this menu. Owners: '+VERIFY_OWNERS.join(', ');
+        L.textContent='';L.append(inp,add,hd);
+        [...modSet].filter(k=>!isOwnerKey(k)).sort().forEach(k=>L.appendChild(row('🛡 '+k,'moderator',[arm(mkBtn('x'),'Remove',()=>setMod(k,false))],k)));
+        if(modSet.size<=VERIFY_OWNERS.length)msg('No moderators yet.');
+        return;
+      }else{
+        L.textContent='';
+        const info=document.createElement('div');info.className='tag';info.style.cssText='font-size:12px';
+        info.textContent='Scans every username and level name for swear words and slurs (including l33t spellings). Check the list, then launch. Uses the ban length and moderator message above.';
+        const wx=document.createElement('input');wx.className='inp';wx.id='mwx';wx.placeholder='extra words to catch (optional, comma separated)';wx.autocomplete='off';wx.autocapitalize='off';
+        const scan=document.createElement('button');scan.className='pri';scan.style.cssText='display:block;width:100%;margin:8px 0 0;font-size:14px;padding:10px';
+        act(scan,'🔍 Scan players & levels',async()=>{
+          const extra=wx.value.split(',').map(s=>s.trim().toLowerCase().replace(/[^a-z]/g,'')).filter(s=>s.length>=3);
+          const words=WAVE_WORDS.concat(extra),hits=new Map();
+          const add=(key,where,txt)=>{
+            key=ukey(key);if(!validUser(key)||isModKey(key))return;
+            const hw=badHit(txt,words);if(!hw)return;
+            let h=hits.get(key);if(!h){h={key:key,word:hw,where:[],on:true};hits.set(key,h)}
+            if(h.where.indexOf(where)<0)h.where.push(where);
+          };
+          (await allUsers()).forEach(k=>add(k,'username',k));
+          const res=await _flRaw();res.list.forEach(l=>add(l.by,'level “'+l.name+'”',l.name));
+          await loadBans(true);
+          waveHits=[...hits.values()].filter(h=>!banInfo(h.key));
+          msg(waveHits.length?'Found '+waveHits.length+' player(s). Untick any that are fine.':'Nothing found. Everyone is clean ✔');
+          renderWave();
+        });
+        L.append(info,wx,scan);
+        const box=document.createElement('div');box.id='mwave';L.appendChild(box);
+        renderWave();
+        return;
       }
     }catch(e){L.textContent='Could not reach the server.';return}
     L.textContent='';out.forEach(x=>L.appendChild(x));
   }
+  function renderWave(){
+    const box=document.getElementById('mwave');if(!box)return;
+    box.textContent='';
+    if(!waveHits||!waveHits.length)return;
+    waveHits.forEach(h=>{
+      const cb=document.createElement('input');cb.type='checkbox';cb.checked=h.on;cb.onchange=()=>{h.on=cb.checked;upd()};
+      const r=row('👤 '+h.key,'matched “'+h.word+'” in '+h.where.join(', '),[cb]);
+      box.appendChild(r);
+    });
+    const go=mkBtn('pri');go.style.cssText='display:block;width:100%;margin:10px 0 0;font-size:14px;padding:10px;background:#ff3b5c;color:#fff';
+    const upd=()=>{const n=waveHits.filter(h=>h.on).length;go.disabled=!n;arm(go,'🌊 Launch ban wave ('+n+')',launch)};
+    async function launch(){
+      const list=waveHits.filter(h=>h.on);let n=0;
+      for(const h of list){
+        try{await setBan(h.key,true,{len:len(),msg:note()||'Ban wave: inappropriate language'});n++}catch(e){if(e===NOPE)throw e}
+      }
+      try{await dbPut('/banwaves/w'+Date.now().toString(36),{t:Date.now(),by:staffName(),n:n,w:'swear/slur words'})}catch(e){}
+      waveHits=null;
+      msg('Ban wave done: '+n+' player(s) banned ✔');
+    }
+    upd();box.appendChild(go);
+  }
   function open(){
-    hideOv('bt');$('mod').classList.remove('hide');uiOpen=true;msg('');render();
+    hideOv('bt');$('mod').classList.remove('hide');uiOpen=true;msg('');
+    const k=ukey(sess);
+    $('mwho').textContent='Signed in as '+(sess||'?')+' · '+(isOwnerKey(k)?'Owner':'Moderator');
+    $('mtmods').style.display=(isOwnerKey(k)||msecV())?'':'none';
+    if(tab==='mods'&&$('mtmods').style.display==='none'){tab='levels'}
+    document.querySelectorAll('#mtabs button').forEach(y=>y.classList.toggle('on',y.dataset.t===tab));
+    render();
   }
   b.onclick=()=>{audioInit();open()};
   $('mback').onclick=()=>openBuildTab();
   $('mq').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(render,250)});
+  $('mbmode').onchange=()=>render();
   document.querySelectorAll('#mtabs button').forEach(x=>x.onclick=()=>{
     tab=x.dataset.t;document.querySelectorAll('#mtabs button').forEach(y=>y.classList.toggle('on',y===x));msg('');render();
   });
   const _obt=openBuildTab;
   openBuildTab=function(){
     $('mod').classList.add('hide');_obt();
-    const own=!!sess&&VERIFY_OWNERS.indexOf(ukey(sess))>=0;
-    $('bmod').classList.toggle('hide',!own);
-    if(sess)isBanned(sess).then(bn=>{
-      if(!bn)return;
-      logout();
-      const t=document.createElement('div');t.textContent='🚫 This account has been banned';
-      t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#ff3b5c;color:#fff;padding:10px 16px;border:3px solid #000;box-shadow:4px 4px 0 #000;font:bold 15px sans-serif;z-index:99;border-radius:8px';
-      document.body.appendChild(t);setTimeout(()=>t.remove(),3500);
+    $('bmod').classList.add('hide');
+    if(!sess)return;
+    const k=ukey(sess);vAt=0;
+    loadVerified().then(()=>{if(sess&&ukey(sess)===k)$('bmod').classList.toggle('hide',!isModKey(k))});
+    loadBans(true).then(()=>{
+      const bi=banInfo(k);
+      if(bi){logout();woToast(banText(bi),6000)}
+      else checkModMsgs();
     });
   };
 })();
