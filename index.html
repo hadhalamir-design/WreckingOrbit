@@ -4396,6 +4396,14 @@ function staffName(){return validUser(sess)?sess:'owner'}
 // moderator actions: signed-in mods/owner use their own login (the database rules check it). The secret is optional.
 const msecV=()=>{const e=document.getElementById('msec');return e?e.value.trim():''};
 const authQ=()=>msecV()?'?auth='+encodeURIComponent(msecV()):'';
+let modUnlocked=false;
+async function unlockMods(pw){
+  const uid=xUid();if(!uid)throw 'Sign in first';
+  const r=await fetch(CLOUD+'/unlocked/'+uid+'.json',{method:'PUT',body:JSON.stringify(String(pw))});
+  if(!r.ok)throw 'Wrong password';
+  modUnlocked=true;
+}
+async function lockMods(){modUnlocked=false;const uid=xUid();if(uid){try{await fetch(CLOUD+'/unlocked/'+uid+'.json',{method:'DELETE'})}catch(e){}}}
 const NOPE='Not allowed: sign in as a moderator (or paste the secret)';
 async function dbPut(path,val){
   const r=await fetch(CLOUD+path+'.json'+authQ(),{method:'PUT',body:JSON.stringify(val)});
@@ -4590,13 +4598,15 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
   const w=document.createElement('div');w.id='mod';w.className='ov hide';w.style.zIndex=17;
   w.innerHTML='<div class="card"><div class="logo small">🛡 MOD MENU</div>'+
    '<div class="tag" id="mwho" style="font-size:12px"></div>'+
+   '<div id="mlock"><input class="inp" id="mpass" type="password" placeholder="Mod password" autocomplete="off"><button class="pri" id="munlock" style="display:block;width:100%;margin:8px 0 0;font-size:14px;padding:10px">🔓 Unlock</button><div id="mlockmsg" style="font-size:12px;font-weight:700;color:#ffd000;min-height:14px;margin-top:6px"></div></div>'+
+   '<div id="mbody">'+
    '<select id="mlen" title="Ban length"></select>'+
    '<input class="inp" id="mreason" maxlength="150" placeholder="Moderator message (shown to the player)" autocomplete="off">'+
    '<div id="mtabs"><button data-t="levels" class="on">Levels</button><button data-t="users">Players</button><button data-t="boards">🏆 Boards</button><button data-t="banned">Banned</button><button data-t="wave">🌊 Ban wave</button><button data-t="mods" id="mtmods">✔ Mods</button></div>'+
    '<select id="mbmode" style="display:none"></select>'+
    '<input class="inp" id="mq" maxlength="20" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false">'+
    '<div id="mmsg"></div><div id="mlist"></div>'+
-   '<details><summary>Owner secret (optional)</summary><input class="inp" id="msec" type="password" placeholder="database secret (only if you are not signed in as a moderator)" autocomplete="off"></details>'+
+   '</div>'+
    '<button class="bk" id="mback">◀ Back</button></div>';
   document.body.appendChild(w);
   BAN_LENS.forEach(l=>{const o=document.createElement('option');o.value=l[1];o.textContent='⏱ Ban length: '+l[0];$('mlen').appendChild(o)});
@@ -4761,13 +4771,21 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
     hideOv('bt');$('mod').classList.remove('hide');uiOpen=true;msg('');
     const k=ukey(sess);
     $('mwho').textContent='Signed in as '+(sess||'?')+' · '+(isOwnerKey(k)?'Owner':'Moderator');
-    $('mtmods').style.display=(isOwnerKey(k)||msecV())?'':'none';
+    $('mtmods').style.display=isOwnerKey(k)?'':'none';
     if(tab==='mods'&&$('mtmods').style.display==='none'){tab='levels'}
     document.querySelectorAll('#mtabs button').forEach(y=>y.classList.toggle('on',y.dataset.t===tab));
-    render();
+    $('mlock').style.display=modUnlocked?'none':'block';$('mbody').style.display=modUnlocked?'block':'none';
+    $('mlockmsg').textContent='';
+    if(modUnlocked)render();else $('mpass').focus();
   }
   b.onclick=()=>{audioInit();open()};
-  $('mback').onclick=()=>openBuildTab();
+  $('mback').onclick=()=>{lockMods();openBuildTab()};
+  const doUnlock=async()=>{
+    $('mlockmsg').textContent='Checking…';
+    try{await unlockMods($('mpass').value);$('mpass').value='';open()}catch(e){$('mlockmsg').textContent=typeof e==='string'?e:'Could not reach the server'}
+  };
+  $('munlock').onclick=doUnlock;
+  $('mpass').addEventListener('keydown',e=>{if(e.key==='Enter')doUnlock()});
   $('mq').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(render,250)});
   $('mbmode').onchange=()=>render();
   document.querySelectorAll('#mtabs button').forEach(x=>x.onclick=()=>{
@@ -6567,8 +6585,8 @@ applyUps();applySkin(skinIdx);buildBalls();
 <textarea id="nbout" rows="3" readonly style="display:none"></textarea><div class="nbm" id="nbmsg"></div></div></div>
 <div id="cl" class="nbov hide"><div class="nbw">
 <h2>🔑 Codes &amp; credits</h2>
-<div class="row"><button data-t="e" class="on">Enter code</button><button data-t="r">Credit rules</button><button data-t="d">Design a code</button><button id="clx">Close</button></div>
-<div data-p="e"><label>Paste a reward code (WO-…) or a level code (WL-…)</label><textarea id="cle" rows="3"></textarea><button class="go" id="clgo">Use code</button></div>
+<div class="row"><button data-t="e" class="on">Enter code</button><button id="clx">Close</button></div>
+<div data-p="e"><label>Paste a level code (WL-…)</label><textarea id="cle" rows="3"></textarea><button class="go" id="clgo">Use code</button></div>
 <div data-p="r" style="display:none"><label>Daily quest reward (credits)</label><input id="rd" type="number" min="0" max="50">
 <label>Wallet limit (max credits you can hold)</label><input id="rc" type="number" min="1" max="99999">
 <label>Max credits per code</label><input id="rp" type="number" min="0" max="9999">
@@ -6679,7 +6697,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 const cm=t=>{$('clmsg').textContent=t};
 function redeem(code){code=code.trim();
  if(code.startsWith('WL-')){if(loadCode(code)){hideOv('cl');$('cl').classList.add('hide');open();msg('Level loaded from code');return'Level loaded'}return'That level code is damaged'}
- if(!code.startsWith('WO-'))return'Unknown code';
+ if(!code.startsWith('WO-'))return'Unknown code';return'Reward codes have been removed';
  const i=code.lastIndexOf('-'),body=code.slice(3,i);let p;
  try{if(hash(body+'wo-salt')!==code.slice(i+1))return'Invalid code (checksum)';p=JSON.parse(unb(body))}catch(e){return'Invalid code'}
  const R=rules(),L=log(),t=today();L.uses=L.uses||{};
@@ -6695,7 +6713,7 @@ function redeem(code){code=code.trim();
  const give=Math.min(p.c,R.perCode,room);if(give<=0)return'Codes can’t give credits right now';
  WOCR.spend(-give);WOCR.draw();L.uses[p.i]=(L.uses[p.i]||0)+1;L.n++;L.t=Date.now();localStorage.setItem('wo_code_log',JSON.stringify(L));
  return'✅ +'+give+' credits'+(give<p.c?' (reduced by your limits)':'')}
-function clOpen(tab){showOv('cl');$('cl').classList.remove('hide');cm('');tabs(tab||'e');const R=rules();$('rd').value=R.daily;$('rc').value=R.cap;$('rp').value=R.perCode;$('rn').value=R.perDay;$('rs').value=R.cool}
+function clOpen(tab){showOv('cl');$('cl').classList.remove('hide');cm('');tabs('e');const R=rules();$('rd').value=R.daily;$('rc').value=R.cap;$('rp').value=R.perCode;$('rn').value=R.perDay;$('rs').value=R.cool}
 function tabs(t){document.querySelectorAll('#cl [data-p]').forEach(d=>d.style.display=d.dataset.p===t?'':'none');document.querySelectorAll('#cl [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
 document.querySelectorAll('#cl [data-t]').forEach(b=>b.onclick=()=>{tabs(b.dataset.t);cm('')});
 $('clx').onclick=()=>{hideOv('cl');$('cl').classList.add('hide');showOv('menu')};
@@ -6705,11 +6723,11 @@ $('dgen').onclick=()=>{const i=clean($('dk').value).replace(/[^\w]/g,'').toUpper
  const p={i,c:Math.max(0,parseInt($('dc').value)||0),u:Math.max(1,parseInt($('du').value)||1)};if($('deditor')&&$('deditor').checked)p.editor=1;if(p.c===0&&!p.editor){cm('Set credits above zero or grant editor unlock');return}if($('ds').value)p.s=$('ds').value;if($('de').value)p.e=$('de').value;const m=parseInt($('dm').value)||0;if(m)p.m=m;
  const b=b64(JSON.stringify(p));$('dout').value='WO-'+b+'-'+hash(b+'wo-salt');cm('Code made — limits are checked on each player’s device')};
 $('dcp').onclick=()=>{$('dout').select();try{navigator.clipboard.writeText($('dout').value);cm('Copied')}catch(e){}};
-const bn=$('bnew');if(bn&&bn.parentNode){[['🔑 Enter code',()=>clOpen('e')],['🛠 Code Lab',()=>clOpen('d')]].forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.className=bn.className;b.onclick=f;bn.parentNode.insertBefore(b,bn.nextSibling)})}
+const bn=$('bnew');if(bn&&bn.parentNode){[].forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.className=bn.className;b.onclick=f;bn.parentNode.insertBefore(b,bn.nextSibling)})}
 lst();
 // Personal code editor: unlocked only by redeeming a code containing the editor flag.
 (function personalCodeEditor(){
- const unlocked=localStorage.getItem('wo_personal_editor')==='1';
+ const unlocked=false;try{localStorage.removeItem('wo_personal_editor')}catch(e){}
  const panel=document.createElement('div');panel.id='wo-personal-editor';panel.className='nbov hide';panel.innerHTML='<div class=\"nbw\"><h2>🧑‍💻 Personal Code Editor</h2><p style=\"font-size:12px;opacity:.8\">Private to this device. Safe commands only; no arbitrary JavaScript is executed.</p><label>Commands (one per line): score 100 · credits 5 · time 10 · message Hello · gravity 2</label><textarea id=\"wo-code-input\" rows=8 placeholder=\"score 100\\ncredits 5\\ntime 10\\nmessage Hello\"></textarea><div class=\"row\"><button id=\"wo-code-run\" class=\"go\">▶ Run code</button><button id=\"wo-code-save\">💾 Save script</button><button id=\"wo-code-load\">📂 Load</button><button id=\"wo-code-close\">Close</button></div><div class=\"nbm\" id=\"wo-code-msg\"></div></div>';document.body.appendChild(panel);
  const show=()=>{panel.classList.remove('hide');panel.style.display='block'},hide=()=>{panel.classList.add('hide');panel.style.display='none'},msg=t=>document.getElementById('wo-code-msg').textContent=t;
  const openBtn=document.createElement('button');openBtn.id='wo-code-editor-btn';openBtn.textContent='🧑‍💻 Personal Code Editor';openBtn.className='pri';openBtn.style.cssText='display:block;width:100%;margin:10px 0;background:#c04dff';openBtn.style.display=unlocked?'block':'none';const buildBtn=document.getElementById('bnew');if(buildBtn&&buildBtn.parentNode)buildBtn.parentNode.insertBefore(openBtn,buildBtn.nextSibling);openBtn.onclick=show;
@@ -7355,7 +7373,7 @@ window.WO_MINIGAMES={start,G,GAMES};
 /* More coins = longer run time + a stronger rank. One ad per search is shown first, highlighted in yellow.
    Rank #1 is shown on ~60% of searches, #2 on ~25%, #3 and lower on ~15%. Ads live at /ads/<levelId> in the cloud. */
 (function(){
-  const MIN_PER_COIN=2,MAX_MIN=7*24*60,MIN_SPEND=20,MAX_SPEND=5000;
+  const MIN_PER_COIN=0.000144,MAX_MIN=7*24*60,MIN_SPEND=10000000,MAX_SPEND=20000000; /* 10M coins = 1 day of ad */
   const st=document.createElement('style');
   st.textContent=
    '.lv canvas{position:static!important;inset:auto!important;display:block}#adov .card{max-width:400px}#adov .adrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0}#adov .adrow button{margin:0;padding:8px 12px;font-size:13px}'+
@@ -7371,8 +7389,8 @@ window.WO_MINIGAMES={start,G,GAMES};
   w.innerHTML='<div id="adov" class="ov hide" style="z-index:36"><div class="card">'+
    '<div class="logo small">📣 ADVERTISE</div><div class="tag" id="adlv" style="margin:8px 0;font-size:14px"></div>'+
    '<div class="sm" id="adbal"></div>'+
-   '<input type="range" id="adrng" min="'+MIN_SPEND+'" max="2000" step="10" value="100">'+
-   '<div class="adrow"><button data-c="50">50</button><button data-c="150">150</button><button data-c="500">500</button><button data-c="1500">1500</button></div>'+
+   '<input type="range" id="adrng" min="'+MIN_SPEND+'" max="'+MAX_SPEND+'" step="100000" value="'+MIN_SPEND+'">'+
+   '<div class="adrow"><button data-c="10000000">10M</button><button data-c="12500000">12.5M</button><button data-c="15000000">15M</button><button data-c="20000000">20M</button></div>'+
    '<div id="adinfo"></div><div id="admsg"></div>'+
    '<button class="pri" id="adgo" style="display:block;width:100%;margin:10px 0 0;font-size:16px;padding:12px">Run ad</button>'+
    '<button class="bk" id="adx" style="display:block;width:100%;margin:10px 0 0">◀ Back</button></div></div>';
@@ -7443,14 +7461,14 @@ window.WO_MINIGAMES={start,G,GAMES};
     const n=parseInt($e('adrng').value)||MIN_SPEND,ads=await getAds(),mine=ads.find(a=>a.id===cur.id),now=Date.now();
     const base=mine?mine.c:0,power=base+n,mins=n*MIN_PER_COIN,left=mine?Math.max(0,(mine.e-now)/60000):0,total=Math.min(MAX_MIN,left+mins);
     const others=ads.filter(a=>a.id!==cur.id&&a.c>power).length,rank=others+1;
-    $e('adinfo').innerHTML=(mine?'<b>Active ad</b> · '+fmt(left)+' left · power '+mine.c+'<br>':'No active ad on this level.<br>')+
-      'Spend <b>🪙 '+n+'</b> → runs <b>'+fmt(total)+'</b> in total · power <b>'+power+'</b><br>Rank: <b>#'+rank+'</b> of '+(ads.filter(a=>a.id!==cur.id).length+1)+' · '+(rank===1?'shown on ~60% of searches':rank===2?'shown on ~25% of searches':'shown on ~15% of searches')+(others?'<br>Spend more to climb above '+others+' stronger ad'+(others>1?'s':'')+'.':'');
-    $e('adbal').textContent='Your coins: 🪙 '+coins;
-    $e('adgo').textContent=(mine?'Boost ad':'Run ad')+' · 🪙 '+n;
+    $e('adinfo').innerHTML=(mine?'<b>Active ad</b> · '+fmt(left)+' left · power '+mine.c.toLocaleString()+'<br>':'No active ad on this level.<br>')+
+      'Spend <b>🪙 '+n.toLocaleString()+'</b> → runs <b>'+fmt(total)+'</b> in total · power <b>'+power.toLocaleString()+'</b><br>Rank: <b>#'+rank+'</b> of '+(ads.filter(a=>a.id!==cur.id).length+1)+' · '+(rank===1?'shown on ~60% of searches':rank===2?'shown on ~25% of searches':'shown on ~15% of searches')+(others?'<br>Spend more to climb above '+others+' stronger ad'+(others>1?'s':'')+'.':'');
+    $e('adbal').textContent='Your coins: 🪙 '+coins.toLocaleString();
+    $e('adgo').textContent=(mine?'Boost ad':'Run ad')+' · 🪙 '+n.toLocaleString();
   }
   function openAd(lv){
     cur=lv;$e('adlv').textContent='📣 '+lv.name;$e('admsg').textContent='';
-    const r=$e('adrng');r.max=Math.max(MIN_SPEND+10,Math.min(2000,coins>MIN_SPEND?Math.max(coins,200):200));r.value=Math.min(100,r.max);
+    const r=$e('adrng');r.min=MIN_SPEND;r.max=MAX_SPEND;r.value=MIN_SPEND;
     showOv('adov');info();
   }
   $e('adrng').oninput=info;
@@ -7459,8 +7477,8 @@ window.WO_MINIGAMES={start,G,GAMES};
   let busy=false;
   $e('adgo').onclick=async()=>{
     if(busy||!cur)return;const n=parseInt($e('adrng').value)||0,msg=t=>{$e('admsg').textContent=t};
-    if(n<MIN_SPEND||n>MAX_SPEND){msg('Spend between '+MIN_SPEND+' and '+MAX_SPEND+' coins');return}
-    if(coins<n){msg('Not enough coins · you have '+coins);return}
+    if(n<MIN_SPEND||n>MAX_SPEND){msg('Spend between '+MIN_SPEND.toLocaleString()+' and '+MAX_SPEND.toLocaleString()+' coins');return}
+    if(coins<n){msg('Not enough coins · you have '+coins.toLocaleString());return}
     if(!xUid()){msg('Log in first');return}
     busy=true;$e('adgo').disabled=true;msg('Starting your ad…');
     try{
