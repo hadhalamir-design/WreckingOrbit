@@ -6303,6 +6303,10 @@ cannonball(x){fill(x,'#2b2d32');const r=R(41);const g=x.createLinearGradient(0,0
 ,wood(x){fill(x,'#b57a3a');const r=R(149);for(let i=0;i<70;i++){x.strokeStyle=r()<.5?'rgba(110,64,24,.55)':'rgba(230,170,100,.35)';x.lineWidth=1+r()*3;const y0=r()*256;x.beginPath();for(let u=0;u<=512;u+=8)u?x.lineTo(u,y0+Math.sin(u/60+i)*6):x.moveTo(u,y0)}x.stroke();[[120,100],[390,160]].forEach(k=>{for(let q=26;q>2;q-=5){x.strokeStyle='rgba(90,48,16,.6)';x.lineWidth=2;x.beginPath();x.ellipse(k[0],k[1],q*1.4,q,0,0,7);x.stroke()}})}
 ,stone(x){fill(x,'#8a8d92');const r=R(151);for(let i=0;i<6000;i++){const q=r();x.fillStyle=q<.35?'rgba(20,20,24,.55)':q<.7?'rgba(250,250,250,.5)':'rgba(200,140,140,.45)';x.fillRect(r()*512,r()*256,2,2)}}
 
+
+,omnifrost(x){const r=R(161),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#e8fbff');g.addColorStop(.5,'#6cc8ff');g.addColorStop(1,'#2a7fd8');x.fillStyle=g;x.fillRect(0,0,512,256);x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=2;x.lineCap='round';for(let i=0;i<46;i++){let cx=r()*512,cy=r()*256;x.beginPath();x.moveTo(cx,cy);for(let k=0;k<5;k++){cx+=(r()-.5)*60;cy+=(r()-.5)*40;x.lineTo(cx,cy)}x.stroke()}for(let i=0;i<70;i++){const cx=r()*512,cy=r()*256,q=2+r()*5;x.fillStyle='rgba(255,255,255,.9)';x.beginPath();x.moveTo(cx,cy-q*2);x.lineTo(cx+q*.5,cy);x.lineTo(cx,cy+q*2);x.lineTo(cx-q*.5,cy);x.fill()}}
+,magnifire(x){fill(x,'#1b0a05');const r=R(163);x.fillStyle='rgba(255,120,20,.25)';for(let i=0;i<40;i++){x.beginPath();x.arc(r()*512,r()*256,6+r()*14,0,7);x.fill()}x.lineCap='round';for(let i=0;i<34;i++){x.strokeStyle=i%3?'#ff6a10':'#ffd23a';x.lineWidth=2+r()*5;let cx=r()*512,cy=r()*256;x.beginPath();x.moveTo(cx,cy);for(let k=0;k<6;k++){cx+=(r()-.5)*70;cy+=(r()-.5)*50;x.lineTo(cx,cy)}x.stroke()}}
+
 };
 const LIST=[
 ['soccer','Football','⚽',1,1,{}],['basketball','Basketball','🏀',1,1,{}],['tennis','Tennis','🎾',2,1,{}],['volleyball','Volleyball','🏐',2,1,{}],
@@ -6316,7 +6320,7 @@ const LIST=[
 ['cow','Cow Print','🐄',8,1,{ro:.6,mt:0}],['tiger','Tiger','🐯',8,1,{ro:.6,mt:0}],['meatball','Meatball','🍝',8,1.2,{ro:.7,mt:0}],['brain','Brain','🧠',9,1,{ro:.35,mt:0}],['bouncy','Bouncy','🟣',9,.7,{ro:.15,mt:.1}],['mars','Mars','🔴',9,1,{ro:.9,mt:0}],
 ['venus','Venus','🌕',10,1.2,{ro:.7,mt:0}],['jupiter','Jupiter','🪐',10,1.8,{ro:.7,mt:0}],['neptune','Neptune','🔵',11,1.4,{ro:.6,mt:0}],['mine','Sea Mine','💥',11,1.8,{ro:.5,mt:.6}],['iceball','Ice','🧊',12,1.2,{ro:.08,mt:0,em:0x203040}],
 ['crystal','Crystal','💎',12,1.1,{ro:.05,mt:.1,em:0x401070}],['lava','Lava Rock','🌋',13,1.5,{ro:.8,mt:0,em:0x661a00}],['fireball','Fireball','🔥',13,1,{ro:.4,mt:0,em:0xaa3300}],['plasma','Plasma','⚡',14,.9,{ro:.1,mt:.1,em:0x301060}],
-['sun','Sun','☀️',15,1,{ro:.5,mt:0,em:0xcc6600}],['trophy','Golden','🏆',15,1.6,{ro:.15,mt:1}]];
+['sun','Sun','☀️',15,1,{ro:.5,mt:0,em:0xcc6600}],['trophy','Golden','🏆',15,1.6,{ro:.15,mt:1}],['omnifrost','Omnifrost','💠',1,1.2,{ro:.05,mt:.2,em:0x1a4a7a,only:'kai234karati'}],['magnifire','Magnifire','☄️',1,1.2,{ro:.5,mt:0,em:0xaa3300,only:'kai234karati'}]];
 const base=BALLS.length;
 LIST.forEach(a=>BALLS.push(Object.assign({n:a[1],i:a[2],need:a[3],m:a[4],tex:a[0]},a[5])));
 const TEX={},PRE={};
@@ -6382,7 +6386,7 @@ function refreshInfo(){
 }
 function equip(){const gi=order[sel],b=BALLS[gi];if(plv<b.need){info.animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:200});return}ballIdx=gi;lsSet('wo_ball',gi);applyUps();applySkin(skinIdx);refreshInfo()}
 function build(w){
- order=BALLS.map((b,i)=>i).sort((a,b)=>BALLS[a].need-BALLS[b].need||a-b);
+ order=BALLS.map((b,i)=>i).filter(i=>!BALLS[i].only||okUser()).sort((a,b)=>BALLS[a].need-BALLS[b].need||a-b);
  w.innerHTML='';const bw=document.createElement('div');bw.className='bw';
  sc=document.createElement('div');sc.className='sc';
  const sp1=document.createElement('div');sp1.className='sp';sc.appendChild(sp1);items=[];
@@ -6415,6 +6419,53 @@ function build(w){
 buildBalls=function(){const w=document.getElementById('balls');if(!w)return;if(!built||!sc||!sc.isConnected)build(w);else refreshInfo()};
 /* restore saved ball (the original loader reset it before these balls existed) */
 {const sv=parseInt(lsGet('wo_ball','0'))||0;if(BALLS[sv]&&BALLS[sv].need<=plv)ballIdx=sv}
+
+/* ===== Omnifrost + Magnifire: hits never topple the tower. They freeze / ignite blocks around the impact, then the blocks shatter / melt away and gravity does the rest. ===== */
+const FX_R=1.9,FROST_T=1.0,MELT_T=1.5; // blast radius (a block is 1.2 wide), seconds frozen, seconds to melt
+let bp=1,lastOk=false;const okUser=()=>{try{return String(sess).toLowerCase()==='kai234karati'}catch(e){return false}}; // Omnifrost + Magnifire are restricted to this account
+const held=[],cI=new THREE.Color(0xbff3ff),cW=new THREE.Color(0xffffff),cF=new THREE.Color(0xff7a1a),cY=new THREE.Color(0xffd23a),cS=new THREE.Color(0x444444);
+const iceMat=new THREE.MeshStandardMaterial({color:0xaee9ff,emissive:0x2a7aaa,emissiveIntensity:.5,transparent:true,opacity:.55,roughness:.05,depthWrite:false});
+const flameG=new THREE.ConeGeometry(.32,.9,6),fOut=new THREE.MeshBasicMaterial({color:0xff5a10,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}),fIn=new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
+function hold(b,kind){
+ if(b.removed||b.fx)return false;
+ const bd=b.body,g=b.mesh.geometry;if(!g.boundingBox)g.computeBoundingBox();
+ const f=b.fx={b,kind,t:0,pos:bd.position.clone(),q:bd.quaternion.clone(),s:b.mesh.scale.clone(),h:g.boundingBox.max.y-g.boundingBox.min.y};
+ bd.velocity.set(0,0,0);bd.angularVelocity.set(0,0,0);bd.type=CANNON.Body.STATIC;bd.mass=0;bd.updateMassProperties(); // solid but can't be pushed
+ if(kind==='ice'){const m=b.mesh.material;m.color.lerp(cI,.55);m.emissive.setHex(0x1a6aa0);m.emissiveIntensity=.5;f.sh=new THREE.Mesh(g,iceMat);f.sh.scale.setScalar(1.08);b.mesh.add(f.sh)}
+ else{f.mat=new THREE.MeshStandardMaterial({color:0x2a1008,emissive:0xffd23a,emissiveIntensity:1.4,roughness:.7});f.px=new THREE.Mesh(g,f.mat);f.px.position.copy(b.mesh.position);f.px.quaternion.copy(b.mesh.quaternion);f.px.scale.copy(f.s);scene.add(f.px);b.mesh.visible=false;f.fl=[new THREE.Mesh(flameG,fOut),new THREE.Mesh(flameG,fIn)];f.fl.forEach(m=>scene.add(m))}
+ burst(bd.position,kind==='ice'?cW:cY,6,7);held.push(f);return true}
+function blast(at,R){for(const o of blocks){if(o.removed||o.fx)continue;const q=o.body.position,dx=q.x-at.x,dy=q.y-at.y,dz=q.z-at.z,d=Math.max(.1,Math.hypot(dx,dy,dz));if(d>R)continue;o.body.wakeUp();const m=o.body.mass*(8*(1-d/R)+2);o.body.applyImpulse(new CANNON.Vec3(dx/d*m,dy/d*m+m*.4,dz/d*m),new CANNON.Vec3(.2,.2,0))}}
+function drop(f){if(f.sh)f.b.mesh.remove(f.sh);if(f.px){scene.remove(f.px);f.mat.dispose();f.fl.forEach(m=>scene.remove(m))}}
+function vanish(f,at){const b=f.b;drop(f);world.removeBody(b.body);b.mesh.visible=false;b.removed=true;
+ if(!b.gone){b.gone=true;extra++;if(b.type==='gold'){timeLeft+=1.5;score+=50;addCoins(10)}else if(b.type==='clock')timeLeft+=3;else if(b.type==='core')coreDead=true}
+ for(const o of blocks){if(o.removed||o.fx)continue;const q=o.body.position;if(Math.hypot(q.x-at.x,q.y-at.y,q.z-at.z)<3)o.body.wakeUp()}} // wake whatever was resting on it so the tower can fall
+ball.addEventListener('collide',e=>{
+ const hb=e.body&&e.body.blk,tx=BALLS[ballIdx]&&BALLS[ballIdx].tex;if(!hb||hb.removed||(tx!=='omnifrost'&&tx!=='magnifire')||!okUser())return;
+ const ice=tx==='omnifrost',c=hb.body.position;let n=0;
+ for(const o of blocks){if(o.removed||o.gone)continue;const q=o.body.position;if(Math.hypot(q.x-c.x,q.y-c.y,q.z-c.z)<=FX_R&&hold(o,ice?'ice':'fire'))n++}
+ if(n){const k=ice?cI:cF,k2=ice?cW:cY;burst(c,k,34,14);burst(c,k2,18,10);shock(c,k,4.2);setTimeout(()=>shock(c,k2,2.4),70);
+  shake=Math.min(1.3,shake+.55);fovKick=Math.min(12,fovKick+5);bp=1.35;vib(35);if(slowCd<=0){slowT=.2;slowCd=1}
+  score+=n*5;updHud();popup(ice?'❄ FROZEN x'+n+'!':'🔥 MOLTEN x'+n+'!',ice?'#9fe8ff':'#ff8a30',{x:c.x,y:c.y+.8,z:c.z},28);
+  if(ice){tone(2200,.12,'triangle',.14,.4);tone(1400,.25,'sine',.12,.6);noise(.18,.25,6000)}else{tone(110,.35,'sawtooth',.2,2);tone(330,.15,'square',.08,1.5);noise(.3,.3,1500)}}
+});
+let lt=performance.now();
+setInterval(()=>{const now=performance.now(),dt=Math.min(.05,(now-lt)/1000);lt=now;let pop=true;iceMat.opacity=.5+.08*Math.sin(now*.03);{const ok=okUser();if(ok!==lastOk){lastOk=ok;built=false;buildBalls()}if(!ok&&BALLS[ballIdx]&&BALLS[ballIdx].only){ballIdx=0;applyUps();applySkin(skinIdx);buildBalls()}}if(bp>1){bp=Math.max(1,bp-dt*1.5);ballMesh.scale.setScalar(bp)}
+ for(let i=held.length-1;i>=0;i--){const f=held[i],b=f.b;
+  if(b.removed||blocks.indexOf(b)<0){drop(f);held.splice(i,1);continue} // level rebuilt / block already gone
+  if(paused||uiOpen)continue;
+  const bd=b.body,p=f.pos,at={x:p.x,y:p.y,z:p.z};bd.velocity.set(0,0,0);bd.angularVelocity.set(0,0,0);bd.position.copy(p);bd.quaternion.copy(f.q);f.t+=dt;
+  if(f.kind==='ice'){
+   if(f.t>=FROST_T){burst(at,cI,26,17);burst(at,cW,14,13);burst(at,b.col,8,11);shock(at,cI,4.4);blast(at,2.6);shake=Math.min(1.4,shake+.3);
+    if(pop){pop=false;popup('💥 FROST BLAST!','#bfefff',at,32);flash();fovKick=Math.min(12,fovKick+4);vib(40);tone(700,.3,'sawtooth',.2,.2);tone(1600,.15,'triangle',.14,.5);noise(.45,.4,4000)}
+    vanish(f,at);held.splice(i,1)}
+  }else{
+   const k=Math.min(1,f.t/MELT_T),sy=Math.max(.05,1-k*k*.95),hh=f.h*f.s.y,top=p.y-(1-sy)*hh/2+sy*hh/2,fs=(1-.6*k)*(.9+.2*Math.random());
+   f.px.scale.set(f.s.x*(1+.2*k),f.s.y*sy,f.s.z*(1+.2*k));f.px.position.set(p.x,p.y-(1-sy)*hh/2,p.z);
+   f.mat.emissive.copy(cY).lerp(cF,Math.min(1,k*2)).multiplyScalar(1-.5*k);f.mat.emissiveIntensity=1.1+.4*Math.sin(f.t*40);
+   f.fl[0].position.set(p.x,top+.4*fs,p.z);f.fl[0].scale.set(fs,fs*1.1,fs);f.fl[1].position.set(p.x,top+.25*fs,p.z);f.fl[1].scale.set(fs*.6,fs*.8,fs*.6);f.fl[0].rotation.y=f.fl[1].rotation.y=f.t*6;
+   if(Math.random()<.4)burst({x:p.x,y:top,z:p.z},Math.random()<.5?cF:cY,1,3);
+   if(k>=1){burst(at,cF,14,9);burst(at,cS,6,5);shock(at,cF,2.2);if(pop){pop=false;popup('MELTED!','#ff8a30',at,26);tone(220,.3,'sawtooth',.12,.5);noise(.3,.18,1800)}vanish(f,at);held.splice(i,1)}
+  }}},16);
 applyUps();applySkin(skinIdx);buildBalls();
 })();
 
