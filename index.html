@@ -406,7 +406,7 @@ body.lh #abil{left:auto;right:8px}
 <div class="logo small">⭐ VERIFY</div>
 <div class="tag" style="font-size:12px">People are verified automatically at 2,000 followers or 10,000 friends. Here you can verify anyone by hand.</div>
 <input class="inp" id="auv" maxlength="16" placeholder="Username" autocomplete="off" autocapitalize="off" spellcheck="false">
-<input class="inp" id="asec" type="password" placeholder="secret" autocomplete="off">
+<input class="inp" id="asec" type="password" placeholder="admin password" autocomplete="off">
 <div id="admsg"></div>
 <button class="pri" id="avy">✔ Verify</button>
 <button class="pri" id="avn" style="background:#ff3b5c;color:#fff">Remove verification</button>
@@ -1638,7 +1638,7 @@ async function dailyBoard(sc){
   try{
     const k=dayStr(new Date()),u=ukey(sess),base=CLOUD+'/daily/'+k;
     const r0=await fetch(base+'/'+u+'.json'),old=r0.ok?await r0.json():null;
-    if(!old||typeof old.s!=='number'||old.s<sc)await fetch(base+'/'+u+'.json',{method:'PUT',body:JSON.stringify({n:sess,s:sc})});
+    if(!old||typeof old.s!=='number'||old.s<sc)await WOSRV.submit('daily',sc,k);
     const r=await fetch(base+'.json'),d=await r.json();
     const arr=Object.values(d||{}).filter(x=>x&&typeof x.s==='number').sort((p,q)=>q.s-p.s),me=arr.findIndex(x=>ukey(x.n)===u);
     return me>=0?' · 🌍 Rank #'+(me+1)+' of '+arr.length:'';
@@ -1648,12 +1648,7 @@ async function dailyBoard(sc){
 // All-time global high-score board. Scores are tied to Firebase Auth UIDs, not usernames.
 async function submitGlobalScore(sc){
   if(!CLOUD||!FB_KEY||!sess||!xUid()||!Number.isFinite(sc)||sc<0)return '';
-  try{
-    const uid=xUid(),url=CLOUD+'/scores/'+uid+'.json',r=await fetch(url),old=r.ok?await r.json():null;
-    if(old&&typeof old.s==='number'&&old.s>=sc)return '';
-    const w=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({n:String(sess).slice(0,16),s:Math.floor(sc),t:Date.now()})});
-    return w.ok?' · 🌍 Global score submitted':'';
-  }catch(e){return ''}
+  try{const r=await WOSRV.submit('overall',sc);return r&&r.updated?' · 🌍 Global score submitted':''}catch(e){return ''}
 }
 async function loadGlobalBoard(){
   const status=$('lbstatus'),rows=$('lbrows');status.textContent='Loading worldwide scores…';rows.textContent='';
@@ -2162,8 +2157,10 @@ async function setVerified(on){
   m.textContent='Please wait…';
   try{
     if(on&&!(await getUser(k))){m.textContent='No player with that username';return}
-    if(CLOUD){const r=await fetch(CLOUD+'/verified/'+k+'.json'+(sec?'?auth='+encodeURIComponent(sec):''),on?{method:'PUT',body:'true'}:{method:'DELETE'});
-      if(!r.ok){m.textContent=r.status===401?'Wrong database secret (or rules block it)':'Could not save';return}}
+    if(CLOUD){try{
+      if(!WOSRV.adminActive()){if(!sec){m.textContent='Enter the admin password';return}await WOSRV.adminLogin(sec);$('asec').value=''}
+      await WOSRV.adminDb(on?'put':'del','/verified/'+k,on?true:undefined);
+    }catch(e){m.textContent=typeof e==='string'?e:'Could not save';return}}
     else{let d={};try{d=JSON.parse(lsGet('wo_ver','{}'))||{}}catch(e){}if(on)d[k]=true;else delete d[k];lsSet('wo_ver',JSON.stringify(d))}
     vAt=0;m.textContent=on?k+' is now verified ✔':'Removed verification from '+k;showVerList();
   }catch(e){m.textContent='Could not reach the server'}
@@ -4394,25 +4391,14 @@ function isOwnerKey(k){return VERIFY_OWNERS.indexOf(k)>=0}
 function staffName(){return validUser(sess)?sess:'owner'}
 
 // moderator actions: signed-in mods/owner use their own login (the database rules check it). The secret is optional.
-const msecV=()=>{const e=document.getElementById('msec');return e?e.value.trim():''};
-const authQ=()=>msecV()?'?auth='+encodeURIComponent(msecV()):'';
+const msecV=()=>'';
+const authQ=()=>'';
 let modUnlocked=false;
-async function unlockMods(pw){
-  const uid=xUid();if(!uid)throw 'Sign in first';
-  const r=await fetch(CLOUD+'/unlocked/'+uid+'.json',{method:'PUT',body:JSON.stringify(String(pw))});
-  if(!r.ok)throw 'Wrong password';
-  modUnlocked=true;
-}
-async function lockMods(){modUnlocked=false;const uid=xUid();if(uid){try{await fetch(CLOUD+'/unlocked/'+uid+'.json',{method:'DELETE'})}catch(e){}}}
-const NOPE='Not allowed: sign in as a moderator (or paste the secret)';
-async function dbPut(path,val){
-  const r=await fetch(CLOUD+path+'.json'+authQ(),{method:'PUT',body:JSON.stringify(val)});
-  if(!r.ok)throw(r.status===401||r.status===403)?NOPE:'Could not save';
-}
-async function dbDel(path){
-  const r=await fetch(CLOUD+path+'.json'+authQ(),{method:'DELETE'});
-  if(!r.ok)throw(r.status===401||r.status===403)?NOPE:'Could not delete';
-}
+async function unlockMods(pw){await WOSRV.adminLogin(pw);modUnlocked=true}
+async function lockMods(){modUnlocked=false;WOSRV.adminLogout()}
+const NOPE='Not allowed: unlock the mod menu with your moderator password';
+async function dbPut(path,val){await WOSRV.adminDb('put',path,val)}
+async function dbDel(path){await WOSRV.adminDb('del',path)}
 function mkRec(len,msg){
   const rec={t:Date.now(),u:len?Date.now()+len:0,by:staffName()};
   const r=rawTxt(msg,150);if(r)rec.r=r;
@@ -4557,7 +4543,7 @@ async function checkModMsgs(){
     const d=await r.json();if(!d||typeof d!=='object')return;
     const ids=Object.keys(d).filter(i=>d[i]&&typeof d[i].txt==='string').sort();
     if(!ids.length)return;
-    showModPop(ids.map(i=>d[i]),()=>ids.forEach(i=>fetch(CLOUD+'/modmsg/'+k+'/'+i+'.json',{method:'DELETE'})));
+    showModPop(ids.map(i=>d[i]),()=>WOSRV.ackMsgs(ids));
   }catch(e){}
 }
 
@@ -7586,8 +7572,8 @@ window.WO_MINIGAMES={start,G,GAMES};
     return false;
   }
   async function jpMark(uid){
-    lsSet(lk(uid),'1');
-    try{await fetch(CLOUD+'/jackpot1/'+uid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({n:String(sess).slice(0,16),s:JP_TARGET,t:Date.now()})})}catch(e){}
+    try{const r=await WOSRV.jackpot();if(r&&r.ok){lsSet(lk(uid),'1');return true}}catch(e){}
+    return false;
   }
   const _sr=showResult;
   showResult=async function(win){
@@ -7597,8 +7583,7 @@ window.WO_MINIGAMES={start,G,GAMES};
       const uid=xUid();
       if(!(await jpClaimed(uid))){
         const perf=blocks.every(b=>b.gone);
-        score=JP_TARGET-(100*level+(perf?300:0));
-        await jpMark(uid);granted=true;
+        if(await jpMark(uid)){score=JP_TARGET-(100*level+(perf?300:0));granted=true}
       }
     }catch(e){}
     finally{jpBusy=false}
@@ -7730,10 +7715,7 @@ window.WOLB={resMode:'overall',
   async submit(mode,sc){
     if(typeof CLOUD==='undefined'||!CLOUD||!FB_KEY||!sess||!xUid()||!isFinite(sc)||sc<=0)return '';
     try{
-      const uid=xUid(),url=CLOUD+'/lb/'+mode+'/'+uid+'.json',r=await fetch(url),old=r.ok?await r.json():null;
-      if(old&&typeof old.s==='number'&&old.s>=sc)return '';
-      const wr=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({n:String(sess).slice(0,16),s:Math.floor(sc),t:Date.now()})});
-      return wr.ok?' · 🏆 Leaderboard updated':'';
+      const rr=await WOSRV.submit(mode,sc);return rr&&rr.updated?' · 🏆 Leaderboard updated':'';
     }catch(e){return ''}
   }};
 /* every "Leaderboard" button in the game */
@@ -7759,6 +7741,58 @@ cubeOver=function(){
     else $$('cbs').textContent+=' · log in (Build) to join the leaderboard';
   }}catch(e){}
 };
+})();
+</script>
+<script id="wo-server">
+/* ===== SERVER LAYER =====
+   Scores, the lifetime bonus and every moderator action go through the game server.
+   The browser can no longer write them to the database, so editing this page in the
+   console cannot grant a score or admin access: the server checks everything itself. */
+const WOSRV=(function(){
+  let st='',stAt=0,stUid='',adm='',admUntil=0;
+  const API=String(window.WO_API_BASE||'').replace(/\/$/,'');
+  async function call(path,body,hdr){
+    const tok=await xTokGet();
+    if(!tok)throw 'Sign in first';
+    const h=Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+tok},hdr||{});
+    let r;try{r=await fetch(API+path,{method:'POST',headers:h,body:JSON.stringify(body||{})})}catch(e){throw 'Could not reach the server'}
+    let d={};try{d=await r.json()}catch(e){}
+    if(!r.ok){const er=new Error(d.message||d.error||('HTTP '+r.status));er.status=r.status;er.code=d.error||'';throw er}
+    return d;
+  }
+  /* the session clock starts as soon as you are signed in, so a normal run always has a fair score budget */
+  async function session(force){
+    const uid=xUid();
+    if(!force&&st&&stUid===uid&&Date.now()-stAt<20*3600*1000)return st;
+    const d=await call('/api/session');
+    st=d.st;stAt=Date.now();stUid=uid;return st;
+  }
+  setInterval(()=>{try{const uid=xUid();if(uid&&(!st||stUid!==uid))session(true).catch(()=>{})}catch(e){}},4000);
+  async function submit(mode,score,day){
+    score=Math.floor(+score);if(!(score>0))return{updated:false};
+    for(let a=0;a<2;a++){
+      try{return await call('/api/score',{mode:mode,score:score,day:day},{'X-Session':await session(a>0)})}
+      catch(e){if(e&&e.code==='session'&&a===0)continue;throw e}
+    }
+  }
+  async function jackpot(){return call('/api/jackpot',{},{'X-Session':await session()})}
+  async function adminLogin(pw){
+    try{const d=await call('/api/admin/login',{password:String(pw||'')});adm=d.at;admUntil=Date.now()+(d.ttl||7200000)-10000}
+    catch(e){adm='';admUntil=0;
+      throw typeof e==='string'?e:(e&&e.status===429)?'Too many attempts. Try again later.':(e&&e.status===403)?'Wrong password':'Could not reach the server'}
+  }
+  const adminActive=()=>!!adm&&Date.now()<admUntil;
+  function adminLogout(){adm='';admUntil=0}
+  async function adminDb(op,path,value){
+    if(!adminActive()){try{modUnlocked=false}catch(e){}throw 'Moderator session expired. Unlock again.'}
+    try{return await call('/api/admin/db',{op:op,path:path,value:value},{'X-Admin':adm})}
+    catch(e){
+      if(e&&e.status===401){adminLogout();try{modUnlocked=false}catch(x){}}
+      throw typeof e==='string'?e:(e&&e.message)||'Could not save';
+    }
+  }
+  async function ackMsgs(ids){try{await call('/api/modmsg/ack',{ids:ids})}catch(e){}}
+  return{submit,jackpot,adminLogin,adminLogout,adminActive,adminDb,ackMsgs,session};
 })();
 </script>
 </body></html>
