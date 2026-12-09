@@ -1,0 +1,17 @@
+{
+  "_README": "MERGE these top-level nodes into your existing Firebase rules (Realtime Database > Rules). Replace the nodes with the same names and leave all your other nodes (users, levels, social, chats, duel rooms...) as they are. Delete this _README line before publishing. The server uses a service account, which ignores rules, so it can still write these nodes. Browsers cannot.",
+  "rules": {
+    "scores":    { ".read": true, ".write": false },
+    "lb":        { ".read": true, ".write": false },
+    "daily":     { ".read": true, ".write": false },
+    "jackpot1":  { "$uid": { ".read": "auth != null && auth.uid === $uid" }, ".write": false },
+    "banned":    { ".read": true, ".write": false },
+    "lbBan":     { ".read": true, ".write": false },
+    "bannedUid": { ".read": false, ".write": false },
+    "mods":      { ".read": true, ".write": false },
+    "verified":  { ".read": true, ".write": false },
+    "modmsg":    { "$k": { ".read": "auth != null && auth.token.email === $k + '@wo.game'" }, ".write": false },
+    "banwaves":  { ".read": false, ".write": false },
+    "unlocked":  { ".read": false, ".write": false }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "wrecking-orbit-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Authoritative server for Wrecking Orbit: validated scores and password-protected moderator actions.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/test.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "firebase-admin": "^12.7.0"
+  }
+}
