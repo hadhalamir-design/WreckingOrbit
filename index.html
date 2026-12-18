@@ -4735,14 +4735,14 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
         const ids=Object.keys(sm||{}).filter(i=>sm[i]&&typeof sm[i]==='object').sort((a,b)=>(+sm[b].t||0)-(+sm[a].t||0));
         const tgt=r=>ukey(r.c==='report'?r.to:r.by),cnt={};
         ids.forEach(i=>{if(sm[i].c!=='report'){const k=tgt(sm[i]);cnt[k]=(cnt[k]||0)+1}});
-        const NAMES={contact:'📵 Contact info',dating:'💔 Dating talk',probe:'❓ Personal questions'};
+        const NAMES={contact:'📵 Contact info',dating:'💔 Dating talk',probe:'❓ Personal questions',language:'🤬 Language flag'};
         ids.filter(i=>!q||tgt(sm[i]).includes(q)).slice(0,40).forEach(i=>{
           const r=sm[i],k=tgt(r),btns=[];
           btns.push(arm(mkBtn(),'Dismiss',()=>dbDel('/safety/'+i)));
           if(validUser(k))banBtns(k,'',btns);
           const body=r.c==='report'
             ?'reported by '+String(r.by||'?').slice(0,16)+' · '+(Array.isArray(r.m)?r.m.slice(-4).map(x=>String(x.by||'?').slice(0,10)+': '+String(x.x||'').slice(0,60)).join(' / '):'')
-            :'“'+String(r.x||'').slice(0,120)+'” · to '+String(r.to||'?').slice(0,16)+' · '+(cnt[k]||1)+' flagged from this player';
+            :'“'+String(r.x||'').slice(0,120)+'” · '+(r.c==='language'?'in '+String(r.w||'?').slice(0,12)+' · flag '+(+r.n||'?')+'/'+FRAG_MAX:'to '+String(r.to||'?').slice(0,16))+' · '+(cnt[k]||1)+' flagged from this player';
           out.push(row((r.c==='report'?'🚩 Report':(NAMES[r.c]||'🛡 Safety'))+' · '+k,body+' · '+fragAgo(+r.t),btns,isModKey(k)?k:''));
         });
         if(!out.length)msg('Nothing to review ✔');
@@ -4938,18 +4938,46 @@ function showFragPop(o){
   try{tone(o.ban?140:220,.35,'sawtooth',.14,.6)}catch(e){}
 }
 
+// save the flag to /frags: checks the reply, retries, and queues it on the device if the database says no
+async function fragSave(k,rec){
+  if(!CLOUD)return false;
+  for(let i=0;i<3;i++){
+    try{
+      const tok=await xTokGet(),q=tok?'?auth='+encodeURIComponent(tok):'';
+      const r=await _xf(CLOUD+'/frags/'+k+'.json'+q,{method:'PUT',body:JSON.stringify(rec)});
+      if(r.ok){lsSet(fragSyncKey(k),'1');lsSet('wo_fragq_'+k,'');return true}
+      if(i===2)console.warn('[flags] database refused /frags/'+k+' ('+r.status+') - check the rules allow signed-in players to write /frags/$user');
+    }catch(e){}
+    await new Promise(z=>setTimeout(z,600*(i+1)));
+  }
+  lsSet('wo_fragq_'+k,JSON.stringify(rec));  // retried by fragRetry()
+  return false;
+}
+async function fragRetry(){
+  if(!sess||!validUser(sess))return;
+  const k=ukey(sess);let q=null;try{q=JSON.parse(lsGet('wo_fragq_'+k,''))}catch(e){}
+  if(q&&q.n)fragSave(k,q);
+}
+setInterval(fragRetry,60000);setTimeout(fragRetry,8000);
+// copy of every flag in /safety (players can already write there), so moderators always see it
+async function fragLog(where,raw,word,n){
+  if(!CLOUD||!sess)return;
+  try{await _xf(CLOUD+'/safety.json'+(await xTokGet().then(t=>t?'?auth='+encodeURIComponent(t):'').catch(()=>'')),{method:'POST',body:JSON.stringify({c:'language',by:sess,to:(typeof chatWith!=='undefined'&&where==='chat')?(chatWith||''):'',w:where,x:rawTxt(raw,200),f:word,n:n,t:Date.now()})})}catch(e){}
+}
+
 // give the signed-in player a frag
 async function fragPlayer(where,raw){
   const word=firstBad(raw)||'***';
   if(!sess||!validUser(sess))return{n:0,ban:false};
   const k=ukey(sess);
-  if(isModKey(k)){showFragPop({n:0,word:word,where:where,staff:true,key:k});return{n:0,ban:false}}
+  if(isModKey(k)){showFragPop({n:0,word:word,where:where,staff:true,key:k});return{n:0,ban:false}}   // staff are never flagged (test with a normal account)
   const cl=await fragCloud(k);
   const base=(cl&&lsGet(fragSyncKey(k),'')==='1')?cl.n:Math.max(fragLocal(k),cl?cl.n:0);
   const n=base+1,ban=n>=FRAG_MAX;
   lsSet(fragKey(k),String(n));
   const rec={n:n,t:Date.now(),w:word,p:where};
-  const save=(CLOUD?fetch(CLOUD+'/frags/'+k+'.json',{method:'PUT',body:JSON.stringify(rec)}).then(r=>{if(r.ok)lsSet(fragSyncKey(k),'1')}).catch(()=>{}):Promise.resolve());
+  const save=fragSave(k,rec);
+  fragLog(where,raw,word,n);                 // always visible in the mod menu (Safety tab), even if /frags refuses the write
   if(ban){await save;await fragBan(k,n)}
   showFragPop({n:n,word:word,where:where,ban:ban,key:k});
   return{n:n,ban:ban};
@@ -5080,16 +5108,49 @@ $('creport').onclick=()=>{audioInit();reportChat()};
     const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||isStaff())return;
     e.preventDefault();                                                            // no right-click > Inspect
   },true);
-  // tools opened from the browser menu: console.log only formats this object while the tools are open
-  let seen=false;const probe=new Image();Object.defineProperty(probe,'id',{get(){seen=true;return ''}});
+  // tools opened from the browser menu. Several independent signals, because browsers keep patching single tricks:
+  //  a) Error.stack getter (Chrome/Edge/Firefox read it when the console is open)
+  //  b) a `debugger` statement that only stalls while tools are open
+  //  c) a docked tools window shrinks the page compared with the browser window
+  let seenStack=false;
+  const errProbe=new Error('wo');Object.defineProperty(errProbe,'stack',{get(){seenStack=true;return ''}});
+  const dbg=new Function('debugger');
+  const touch=()=>{try{return matchMedia('(pointer:coarse)').matches}catch(e){return false}};
+  let sizeHits=0;
+  function toolsOpen(){
+    seenStack=false;try{console.log(errProbe);console.clear()}catch(e){}
+    if(seenStack)return true;
+    const t0=performance.now();try{dbg()}catch(e){}
+    if(performance.now()-t0>120)return true;
+    if(!touch()){
+      const w=(outerWidth-innerWidth)>200,h=(outerHeight-innerHeight)>230;
+      sizeHits=(w||h)?sizeHits+1:0;
+      if(sizeHits>=2)return true;
+    }
+    return false;
+  }
   function autoReload(){
     let a=[];try{a=JSON.parse(sessionStorage.getItem('wo_dtr')||'[]')}catch(e){}
     const now=Date.now();a=a.filter(x=>now-x<60000);
-    if(a.length>=5)return;                                                         // never trap a player in a refresh loop
+    if(a.length>=3){lockScreen();return}                                           // reloaded already: keep the screen blocked until the tools are closed
     a.push(now);try{sessionStorage.setItem('wo_dtr',JSON.stringify(a))}catch(e){}
     location.reload();
   }
-  setInterval(()=>{seen=false;console.log(probe);if(seen&&!isStaff())autoReload()},1500);
+  let lock=null;
+  function lockScreen(){
+    if(lock&&lock.isConnected)return;
+    lock=document.createElement('div');lock.id='wo-dtlock';
+    lock.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0b1020;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font:700 20px system-ui,sans-serif;padding:24px';
+    lock.textContent='Developer tools are not allowed in Wrecking Orbit. Close them to keep playing.';
+    document.body.appendChild(lock);
+  }
+  function unlockScreen(){if(lock){lock.remove();lock=null}}
+  setInterval(()=>{
+    if(isStaff()){unlockScreen();return}          // owners/moderators: no probing, no console output, no debugger pauses
+    let open=false;try{open=toolsOpen()}catch(e){}
+    if(open)autoReload();
+    else if(!open)unlockScreen();
+  },1000);
 })();
 
 
