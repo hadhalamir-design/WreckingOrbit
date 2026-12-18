@@ -4735,14 +4735,14 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
         const ids=Object.keys(sm||{}).filter(i=>sm[i]&&typeof sm[i]==='object').sort((a,b)=>(+sm[b].t||0)-(+sm[a].t||0));
         const tgt=r=>ukey(r.c==='report'?r.to:r.by),cnt={};
         ids.forEach(i=>{if(sm[i].c!=='report'){const k=tgt(sm[i]);cnt[k]=(cnt[k]||0)+1}});
-        const NAMES={contact:'📵 Contact info',dating:'💔 Dating talk',probe:'❓ Personal questions',language:'🤬 Language flag'};
+        const NAMES={contact:'📵 Contact info',dating:'💔 Dating talk',probe:'❓ Personal questions',language:'🤬 Language flag',devtools:'🛠 Developer tools'};
         ids.filter(i=>!q||tgt(sm[i]).includes(q)).slice(0,40).forEach(i=>{
           const r=sm[i],k=tgt(r),btns=[];
           btns.push(arm(mkBtn(),'Dismiss',()=>dbDel('/safety/'+i)));
           if(validUser(k))banBtns(k,'',btns);
           const body=r.c==='report'
             ?'reported by '+String(r.by||'?').slice(0,16)+' · '+(Array.isArray(r.m)?r.m.slice(-4).map(x=>String(x.by||'?').slice(0,10)+': '+String(x.x||'').slice(0,60)).join(' / '):'')
-            :'“'+String(r.x||'').slice(0,120)+'” · '+(r.c==='language'?'in '+String(r.w||'?').slice(0,12)+' · flag '+(+r.n||'?')+'/'+FRAG_MAX:'to '+String(r.to||'?').slice(0,16))+' · '+(cnt[k]||1)+' flagged from this player';
+            :'“'+String(r.x||'').slice(0,120)+'” · '+(r.c==='language'?'in '+String(r.w||'?').slice(0,12)+' · flag '+(+r.n||'?')+'/'+FRAG_MAX:r.c==='devtools'?'this device':'to '+String(r.to||'?').slice(0,16))+' · '+(cnt[k]||1)+' flagged from this player';
           out.push(row((r.c==='report'?'🚩 Report':(NAMES[r.c]||'🛡 Safety'))+' · '+k,body+' · '+fragAgo(+r.t),btns,isModKey(k)?k:''));
         });
         if(!out.length)msg('Nothing to review ✔');
@@ -5102,11 +5102,11 @@ $('creport').onclick=()=>{audioInit();reportChat()};
   };
   addEventListener('keydown',e=>{
     if(!hit(e)||isStaff())return;
-    e.preventDefault();e.stopImmediatePropagation();location.reload();
+    e.preventDefault();e.stopImmediatePropagation();lockScreen(4000,'keyboard shortcut');
   },true);
   addEventListener('contextmenu',e=>{
     const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||isStaff())return;
-    e.preventDefault();                                                            // no right-click > Inspect
+    e.preventDefault();lockScreen(4000,'right-click');                                           // no right-click > Inspect (shows the warning)
   },true);
   // tools opened from the browser menu. Several independent signals, because browsers keep patching single tricks:
   //  a) Error.stack getter (Chrome/Edge/Firefox read it when the console is open)
@@ -5130,27 +5130,47 @@ $('creport').onclick=()=>{audioInit();reportChat()};
     return false;
   }
   function autoReload(){
-    let a=[];try{a=JSON.parse(sessionStorage.getItem('wo_dtr')||'[]')}catch(e){}
-    const now=Date.now();a=a.filter(x=>now-x<60000);
-    if(a.length>=3){lockScreen();return}                                           // reloaded already: keep the screen blocked until the tools are closed
-    a.push(now);try{sessionStorage.setItem('wo_dtr',JSON.stringify(a))}catch(e){}
-    location.reload();
+    let last=0;try{last=+sessionStorage.getItem('wo_dtr')||0}catch(e){}
+    if(Date.now()-last<20000){lockScreen();return}                                 // tools still open after a reload: block the screen right away
+    try{sessionStorage.setItem('wo_dtr',String(Date.now()))}catch(e){}
+    lockScreen();location.reload();
   }
-  let lock=null;
-  function lockScreen(){
+  let lock=null,lockObs=null;
+  let holdUntil=0;
+  function logDt(how){                                   // shows up in the mod menu > Safety tab (max once per 5 min per device)
+    try{
+      if(!sess||isStaff())return;
+      const last=+localStorage.getItem('wo_dtlog')||0;if(Date.now()-last<300000)return;
+      localStorage.setItem('wo_dtlog',String(Date.now()));
+      safetyLog('devtools','opened developer tools ('+how+')','game','');
+    }catch(e){}
+  }
+  function lockScreen(ms,how){
+    if(ms)holdUntil=Math.max(holdUntil,Date.now()+ms);
     if(lock&&lock.isConnected)return;
+    logDt(how||(ms?'shortcut or right-click':'tools open'));
     lock=document.createElement('div');lock.id='wo-dtlock';
     lock.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0b1020;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font:700 20px system-ui,sans-serif;padding:24px';
-    lock.textContent='Developer tools are not allowed in Wrecking Orbit. Close them to keep playing.';
+    let n=0;try{n=(+localStorage.getItem('wo_dtwarn')||0)+1;localStorage.setItem('wo_dtwarn',String(n))}catch(e){}
+    const box=document.createElement('div');box.style.cssText='max-width:420px;line-height:1.45';
+    const h=document.createElement('div');h.style.cssText='font-size:30px;color:#ff3b5c;margin-bottom:12px';h.textContent=n>1?'🚫 FINAL WARNING':'⚠ WARNING';
+    const t=document.createElement('div');
+    t.textContent='Developer tools and inspect are not allowed in Wrecking Orbit. Using them can get your account PERMANENTLY BANNED. '+(n>1?'You have already been warned. ':'')+'Close them now to keep playing.';
+    box.append(h,t);lock.appendChild(box);
     document.body.appendChild(lock);
+    // deleting or hiding the screen from the inspector brings it straight back
+    lockObs=new MutationObserver(()=>{if(lock&&(!lock.isConnected||lock.style.display==='none'||lock.hidden||lock.style.cssText.indexOf('2147483647')<0)){lockObs.disconnect();const l=lock;lock=null;if(l.isConnected)l.remove();lockScreen()}});
+    lockObs.observe(document.documentElement,{childList:true,subtree:true,attributes:true});
   }
-  function unlockScreen(){if(lock){lock.remove();lock=null}}
-  setInterval(()=>{
+  function unlockScreen(){if(Date.now()<holdUntil)return;if(lockObs){lockObs.disconnect();lockObs=null}if(lock){lock.remove();lock=null}}
+  function check(){
     if(isStaff()){unlockScreen();return}          // owners/moderators: no probing, no console output, no debugger pauses
     let open=false;try{open=toolsOpen()}catch(e){}
-    if(open)autoReload();
-    else if(!open)unlockScreen();
-  },1000);
+    if(open)autoReload();else unlockScreen();
+  }
+  setInterval(check,250);                          // fast, so spamming F12 / the menu can't slip through
+  addEventListener('resize',check);addEventListener('focus',check);
+  document.addEventListener('visibilitychange',check);
 })();
 
 
