@@ -2061,7 +2061,7 @@ const SOCACT={
   unfollow:(me,t)=>Promise.all([socSet(me,'following',t,0),socSet(t,'followers',me,0)]),
   request:(me,t)=>Promise.all([socSet(me,'sent',t,1),socSet(t,'req',me,1)]),
   cancel:(me,t)=>Promise.all([socSet(me,'sent',t,0),socSet(t,'req',me,0)]),
-  accept:(me,t)=>Promise.all([socSet(me,'friends',t,1),socSet(t,'friends',me,1),socSet(me,'req',t,0),socSet(t,'sent',me,0)]),
+  accept:async(me,t)=>{await socSet(me,'friends',t,1);await socSet(t,'friends',me,1);await Promise.all([socSet(me,'req',t,0),socSet(t,'sent',me,0)])},   // in order, so the database rules can check the request is still there
   decline:(me,t)=>Promise.all([socSet(me,'req',t,0),socSet(t,'sent',me,0)]),
   unfriend:(me,t)=>Promise.all([socSet(me,'friends',t,0),socSet(t,'friends',me,0)])
 };
@@ -5094,16 +5094,22 @@ $('creport').onclick=()=>{audioInit();reportChat()};
   const tokKey=()=>{try{const t=JSON.parse(lsGet('wo_tok','null'));if(!t||!t.id)return '';const p=JSON.parse(atob(t.id.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));const m=String(p.email||'').toLowerCase();return m.slice(-8)==='@wo.game'?m.slice(0,-8):''}catch(e){return ''}};
   const isStaff=()=>{const k=tokKey();return !!k&&k===ukey(sess)&&isModKey(k)};   // signed-in owners/moderators can still use their tools
   const hit=e=>{
-    const c=e.ctrlKey||e.metaKey,k=e.code;
+    const c=e.ctrlKey||e.metaKey,k=e.code,key=String(e.key||'').toLowerCase();
     return e.key==='F12'||k==='F12'
-      ||(c&&e.shiftKey&&['KeyI','KeyJ','KeyC','KeyK','KeyE'].indexOf(k)>=0)       // Ctrl+Shift+I / J / C / K / E
-      ||(e.metaKey&&e.altKey&&['KeyI','KeyJ','KeyC','KeyU'].indexOf(k)>=0)         // Mac: Cmd+Opt+I / J / C / U
-      ||(c&&k==='KeyU');                                                           // view source
+      ||(e.shiftKey&&/^F([1-9]|1[01])$/.test(String(e.key||'')))                    // Firefox: Shift+F2 (console), F4, F5 (debugger), F7, F9 ...
+      ||(c&&e.shiftKey&&['KeyI','KeyJ','KeyC','KeyK','KeyE','KeyM','KeyS','KeyZ','KeyP','KeyQ'].indexOf(k)>=0)   // Chrome/Edge/Firefox panels, device mode
+      ||(c&&e.altKey&&['KeyI','KeyJ','KeyC','KeyU','KeyK'].indexOf(k)>=0)          // Ctrl+Alt+I/J/U (Linux), Cmd+Opt+I/J/C/U (Mac)
+      ||(c&&['KeyU','KeyS'].indexOf(k)>=0)                                         // view source, save page
+      ||(c&&key==='u')||(c&&key==='s')
+      ||(e.altKey&&k==='F12');
   };
+
+  addEventListener('keyup',e=>{if(hit(e)&&!isStaff()){e.preventDefault();lockScreen(4000,'keyboard shortcut')}},true);
   addEventListener('keydown',e=>{
     if(!hit(e)||isStaff())return;
     e.preventDefault();e.stopImmediatePropagation();lockScreen(4000,'keyboard shortcut');
   },true);
+  addEventListener('auxclick',e=>{if(e.button===2&&!isStaff()){const t=e.target&&e.target.tagName;if(t!=='INPUT'&&t!=='TEXTAREA'){e.preventDefault();lockScreen(4000,'right-click')}}},true);
   addEventListener('contextmenu',e=>{
     const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||isStaff())return;
     e.preventDefault();lockScreen(4000,'right-click');                                           // no right-click > Inspect (shows the warning)
@@ -5129,11 +5135,13 @@ $('creport').onclick=()=>{audioInit();reportChat()};
     }
     return false;
   }
+  let reloading=false,clean=0;
   function autoReload(){
     let last=0;try{last=+sessionStorage.getItem('wo_dtr')||0}catch(e){}
-    if(Date.now()-last<20000){lockScreen();return}                                 // tools still open after a reload: block the screen right away
+    if(Date.now()-last<20000){lockScreen(0,'tools open',true);return}                                 // tools still open after a reload: block the screen right away
+    if(reloading)return;reloading=true;
     try{sessionStorage.setItem('wo_dtr',String(Date.now()))}catch(e){}
-    lockScreen();location.reload();
+    lockScreen(3000,'tools open',true);setTimeout(()=>location.reload(),2500);                       // let the warning be read, then refresh
   }
   let lock=null,lockObs=null;
   let holdUntil=0;
@@ -5145,9 +5153,34 @@ $('creport').onclick=()=>{audioInit();reportChat()};
       safetyLog('devtools','opened developer tools ('+how+')','game','');
     }catch(e){}
   }
-  function lockScreen(ms,how){
+  // While the tools are open the whole game is lifted out of the page (kept in memory), so the inspector only shows this warning.
+  let stash=null,wasPaused=false,stripWait=false,wantStrip=false;
+  // the game's own lookups (getElementById / querySelector) keep working on the lifted-out copy, so nothing in the game breaks while it is out
+  const _gid=document.getElementById.bind(document),_qs=document.querySelector.bind(document),_qsa=document.querySelectorAll.bind(document);
+  document.getElementById=function(id){return _gid(id)||(stash&&stash.getElementById(id))||null};
+  document.querySelector=function(q){return _qs(q)||(stash&&stash.querySelector(q))||null};
+  document.querySelectorAll=function(q){const a=_qsa(q);return stash?Array.from(a).concat(Array.from(stash.querySelectorAll(q))):a};
+  function stripGame(){
+    if(stash)return;
+    if(document.readyState!=='complete'){                       // never while the page is still loading
+      if(!stripWait){stripWait=true;addEventListener('load',()=>setTimeout(()=>{stripWait=false;if(lock&&lock.isConnected&&!stash&&wantStrip)stripGame()},2000),{once:true})}
+      return;
+    }
+    try{wasPaused=!!paused;paused=true}catch(e){}
+    stash=document.createDocumentFragment();
+    Array.from(document.body.childNodes).forEach(n=>{if(n!==lock&&!(n.nodeType===1&&n.id==='wo-dtlock'))stash.appendChild(n)});
+  }
+  function restoreGame(){
+    if(!stash)return;
+    const f=stash;stash=null;
+    document.body.insertBefore(f,document.body.firstChild);
+    try{paused=wasPaused}catch(e){}
+    try{dispatchEvent(new Event('resize'))}catch(e){}
+  }
+  function lockScreen(ms,how,strip){
     if(ms)holdUntil=Math.max(holdUntil,Date.now()+ms);
-    if(lock&&lock.isConnected)return;
+    if(strip)wantStrip=true;
+    if(lock&&lock.isConnected){if(strip)stripGame();return}
     logDt(how||(ms?'shortcut or right-click':'tools open'));
     lock=document.createElement('div');lock.id='wo-dtlock';
     lock.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0b1020;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font:700 20px system-ui,sans-serif;padding:24px';
@@ -5158,19 +5191,86 @@ $('creport').onclick=()=>{audioInit();reportChat()};
     t.textContent='Developer tools and inspect are not allowed in Wrecking Orbit. Using them can get your account PERMANENTLY BANNED. '+(n>1?'You have already been warned. ':'')+'Close them now to keep playing.';
     box.append(h,t);lock.appendChild(box);
     document.body.appendChild(lock);
+    if(strip)stripGame();
     // deleting or hiding the screen from the inspector brings it straight back
-    lockObs=new MutationObserver(()=>{if(lock&&(!lock.isConnected||lock.style.display==='none'||lock.hidden||lock.style.cssText.indexOf('2147483647')<0)){lockObs.disconnect();const l=lock;lock=null;if(l.isConnected)l.remove();lockScreen()}});
+    lockObs=new MutationObserver(()=>{if(lock&&(!lock.isConnected||lock.style.display==='none'||lock.hidden||lock.style.cssText.indexOf('2147483647')<0)){lockObs.disconnect();const l=lock;lock=null;if(l.isConnected)l.remove();lockScreen(0,'tools open',!!stash)}});
     lockObs.observe(document.documentElement,{childList:true,subtree:true,attributes:true});
   }
-  function unlockScreen(){if(Date.now()<holdUntil)return;if(lockObs){lockObs.disconnect();lockObs=null}if(lock){lock.remove();lock=null}}
+  function unlockScreen(){if(Date.now()<holdUntil)return;wantStrip=false;restoreGame();if(lockObs){lockObs.disconnect();lockObs=null}if(lock){lock.remove();lock=null}}
   function check(){
     if(isStaff()){unlockScreen();return}          // owners/moderators: no probing, no console output, no debugger pauses
     let open=false;try{open=toolsOpen()}catch(e){}
-    if(open)autoReload();else unlockScreen();
+    if(open){clean=0;autoReload()}else if(++clean>=16)unlockScreen();            // only clears after ~4s with no sign of the tools
   }
   setInterval(check,250);                          // fast, so spamming F12 / the menu can't slip through
   addEventListener('resize',check);addEventListener('focus',check);
   document.addEventListener('visibilitychange',check);
+  // after the refresh, show the warning again straight away instead of waiting for the next check
+  try{const l=+sessionStorage.getItem('wo_dtr')||0;if(l&&Date.now()-l<30000&&!isStaff())lockScreen(6000,'tools open (after refresh)',true)}catch(e){}
+})();
+
+
+// ---------- BAN SCREEN: tells a banned player they are banned, why, and how long is left ----------
+(function(){
+  let box=null,tick=0,shownLb='';
+  const fmtDur=ms=>{
+    if(ms<=0)return '0s';
+    const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);
+    return (d?d+'d ':'')+(d||h?h+'h ':'')+m+'m '+s+'s';
+  };
+  const who=b=>!b||!b.by?'a moderator':(/^(auto-mod|anti-cheat)$/.test(b.by)?'the automatic system':b.by);
+  function card(title,color){
+    const w=document.createElement('div');w.className='ov';w.style.cssText='z-index:2147483000;display:flex;background:rgba(5,8,20,.97)';
+    const c=document.createElement('div');c.className='card';c.style.cssText='max-width:420px;text-align:center;border-color:'+color+';box-shadow:8px 8px 0 #000,0 0 30px '+color+'55';
+    const h=document.createElement('div');h.className='logo small';h.style.color=color;h.textContent=title;c.appendChild(h);
+    w.appendChild(c);return{w:w,c:c};
+  }
+  function line(c,txt,css){const d=document.createElement('div');d.style.cssText=css||'font-size:14px;line-height:1.5;font-weight:700;margin-top:10px';d.textContent=txt;c.appendChild(d);return d}
+  function clear(){clearInterval(tick);if(box){box.remove();box=null}}
+  function showBan(b){
+    clear();
+    const o=card('🚫 YOU ARE BANNED','#ff3b5c');box=o.w;
+    line(o.c,'Your account '+(typeof sess==='string'?sess:'')+' has been banned by '+who(b)+'.');
+    const left=line(o.c,'','font-size:26px;font-weight:900;color:#ffd23f;margin:14px 0 4px');
+    line(o.c,b.u?'until the timer reaches zero':'This ban is permanent.','font-size:12px;opacity:.8');
+    if(b.r)line(o.c,'Moderator message: “'+b.r+'”','font-size:14px;line-height:1.5;font-weight:700;margin-top:12px;padding:10px;border:2px dashed #ff3b5c;border-radius:10px');
+    line(o.c,'If you think this is a mistake, ask the owner or a moderator.','font-size:12px;opacity:.8;margin-top:12px');
+    const out=document.createElement('button');out.className='pri';out.style.cssText='display:block;width:100%;margin:14px 0 0';out.textContent='Log out';
+    out.onclick=()=>{clear();try{logout()}catch(e){}};o.c.appendChild(out);
+    document.body.appendChild(box);
+    try{paused=true;uiOpen=true}catch(e){}
+    const upd=()=>{left.textContent=b.u?fmtDur(b.u-Date.now())+' left':'PERMANENT';if(b.u&&b.u<=Date.now())check()};
+    upd();tick=setInterval(upd,1000);
+  }
+  function showLb(b){
+    const id=String(b.t||0)+':'+String(b.u||0);
+    if(shownLb===id)return;shownLb=id;
+    try{if(localStorage.getItem('wo_lbseen')===id)return;localStorage.setItem('wo_lbseen',id)}catch(e){}
+    const o=card('🏆 LEADERBOARD BAN','#ff8a30');
+    line(o.c,'You were banned from the leaderboards by '+who(b)+'.');
+    line(o.c,b.u?fmtDur(b.u-Date.now())+' left':'PERMANENT','font-size:24px;font-weight:900;color:#ffd23f;margin:12px 0 4px');
+    if(b.r)line(o.c,'Moderator message: “'+b.r+'”','font-size:14px;font-weight:700;margin-top:10px');
+    line(o.c,'You can still play, but your scores will not appear on the boards.','font-size:12px;opacity:.8;margin-top:10px');
+    const ok=document.createElement('button');ok.className='pri';ok.style.cssText='display:block;width:100%;margin:14px 0 0';ok.textContent='OK';
+    ok.onclick=()=>o.w.remove();o.c.appendChild(ok);document.body.appendChild(o.w);
+  }
+  let busy=false;
+  async function check(){
+    if(busy)return;busy=true;
+    try{
+      if(typeof sess!=='string'||!sess||!validUser(sess)){clear();return}
+      await loadBans(true);
+      const b=banInfo(sess);
+      if(b){if(!box||box.dataset.k!==String(b.t)+':'+String(b.u)){showBan(b);if(box)box.dataset.k=String(b.t)+':'+String(b.u)}}
+      else{
+        if(box){clear();try{paused=false;uiOpen=false}catch(e){}}
+        const l=lbInfo(sess);if(l)showLb(l);
+      }
+    }catch(e){}
+    finally{busy=false}
+  }
+  setTimeout(check,2500);setInterval(check,15000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 })();
 
 
