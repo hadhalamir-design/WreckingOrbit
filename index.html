@@ -374,8 +374,14 @@ body.lh #abil{left:auto;right:8px}
 <li><b>Friends chat is for friends.</b> Do not pressure anyone to follow or friend you.</li>
 <li><b>Respect levels.</b> Do not copy someone else's level as your own or publish levels meant to harass or shock.</li>
 <li><b>Be kind about scores.</b> No mocking, and no accusing people of cheating without proof.</li></ol>
-<h4>Fair play</h4><div>No cheats, bots, score or storage edits, false leaderboard scores or exploiting bugs (report them instead). Do not sell accounts or items for real money.</div>
-<h4>Enforcement</h4><div>Breaking the rules can lead to a warning, removed content, chat limits, removed scores or unlocks, suspension or a permanent ban. Severe breaches can skip straight to a ban. Do not make a new account to get around a ban.</div>
+<h4>Fair play</h4><div>No cheats, hacks, bots, coin, score or storage edits, false leaderboard scores or exploiting bugs (report them instead). Cheats are detected automatically (see Moderation). Do not sell accounts or items for real money.</div>
+<h4>Moderation</h4><ul>
+<li><b>Moderators.</b> The owner and moderators chosen by the owner (shown with a green ✔ badge) enforce these rules. They can send you a message, hide or delete levels, hide your scores from the leaderboards (a leaderboard ban), and ban accounts for a set time or permanently. Moderator tools are only for the owner and moderators.</li>
+<li><b>Language flags.</b> Swear words typed in chat or level names are tagged (like F*uck) and every one is a flag on your account. At 4 flags you are banned automatically. Moderators can see and reset flags in moderation.</li><li><b>Stay safe.</b> Do not share or ask for personal details (real name, age, address, school, phone, photos, social media or links). Chat is for friends playing together, not dating or romance. Messages like that are blocked and may be reviewed by moderators. Anyone who targets or pressures other players can be banned. Use 🚩 Report in a chat if someone makes you uncomfortable.</li><li><b>Ban waves.</b> Usernames and level names are scanned for swear words, slurs and look-alike spellings, and every match can be banned at once.</li>
+<li><b>Automatic anti-cheat.</b> The game checks for cheating automatically. Getting coins without earning them (editing coins or saved data, using the console or tools, or fake rewards) means your coins are <b>wiped</b> and you get a <b>permanent ban</b>. Editing other players' scores, trying to open or use the mod menu, owner or verification panel without permission, faking a moderator or verified badge, or faking followers or friends also means an <b>instant permanent ban</b>, with no warning. Opening the browser's developer tools (F12 and similar shortcuts) simply refreshes the game.</li>
+<li><b>Bans.</b> A ban can be locked to your device as well as your account, and removes your scores from the leaderboards. Do not make a new account to get around a ban. You will see the reason and the ban length.</li>
+<li><b>Mistakes.</b> If you think a ban was a mistake, ask the owner. Bans can be lifted by the owner or a moderator in the mod menu.</li></ul>
+<h4>Enforcement</h4><div>Breaking the rules can lead to a warning, removed content, chat limits, removed scores or unlocks, suspension or a permanent ban. Severe breaches, including cheating and misusing moderator tools, skip straight to a ban. Do not make a new account to get around a ban.</div>
 <h4>Your data</h4><div>We store your username, a hashed password, scores, progress, levels, followers, friends and friend chat (which may be reviewed to enforce these rules). We do not ask for your email or real name. Your username, scores and published levels are public. Ask the owner to delete your account at any time.</div>
 <h4>Copyright</h4><div><b>© 2026 Wrecking Orbit. All rights reserved.</b> The game, its name, code, art, sounds and design belong to the Wrecking Orbit owner. You may not copy, re-host, sell, reverse-engineer or republish the game or its content, or pass it off as your own, without written permission. Levels you build stay yours, and you must only publish levels you made yourself or have the right to share. Do not upload anything that copies someone else's work.</div>
 <h4>The rest</h4><div>The game is provided as is and may lose progress or go offline. You keep ownership of levels you build and let the game show them to others. Terms may change, and playing on means you accept them.</div>
@@ -400,6 +406,7 @@ body.lh #abil{left:auto;right:8px}
 <div id="cmsgs"></div>
 <div style="display:flex;gap:6px;margin-top:8px"><input class="inp" id="cin" maxlength="200" placeholder="Message…" autocomplete="off" style="margin:0;flex:1"><button id="csend" style="min-width:64px">Send</button></div>
 <div id="cerr"></div>
+<button id="creport" style="display:block;width:100%;margin:10px 0 0">🚩 Report</button>
 <button class="bk" id="cback" style="display:block;width:100%;margin:10px 0 0">◀ Back</button>
 </div></div>
 <div id="adm" class="ov hide" style="z-index:16"><div class="card">
@@ -694,7 +701,7 @@ function openChest(ci,btn){
   chestBusy=true;lastCi=ci;
   if(useFree){free--;lsSet('wo_free',free)}else coins-=ch.price;
   const idx=rollSkin(ch),sk=SKINS[idx],dupe=owned.indexOf(idx)>=0;
-  if(dupe)coins+=DUPE[sk.r];else{owned.push(idx);lsSet('wo_owned',JSON.stringify(owned))}
+  if(dupe)addCoins(DUPE[sk.r]);else{owned.push(idx);lsSet('wo_owned',JSON.stringify(owned))}
   lsSet('wo_coins',coins);lastWon=idx;
   $('coins').textContent=coins;$('tcoins').textContent=coins;
   const cb=$('cbox');$('cov').classList.remove('hide');
@@ -966,7 +973,9 @@ function build(q){
       if(level>=8&&variant===11)shapeType='wedge';
     }
     const shapeMass=shapeType==='brick'?1.45:shapeType==='slab'?.55:shapeType==='sphere'?.8:shapeType==='wedge'?1.25:1;
-    const body=new CANNON.Body({mass:cfg.mass*(cfg.daily?1:GDIFF[gDiff].ms)*shapeMass*(type==='big'?6:type==='hwedge'?3:type==='wedge'?1.4:type==='steel'?3:type==='feather'?.35:type==='core'?.6:type==='prism'?1.35:1),shape:nbShape(shapeType),collisionFilterGroup:B,collisionFilterMask:G|B|BA,linearDamping:0.02,angularDamping:0.12,sleepSpeedLimit:0.4,sleepTimeLimit:0.5});
+    // Foundation blocks (bottom ~40% of the tower) are lighter, so they are easy to knock out
+    const lowN=Math.max(2,Math.ceil(hmax*.4)),lowK=(c[1]<lowN&&!(type==='steel'||type==='big'||type==='hwedge'||type==='core'))?1-c[1]/lowN:0,lowF=1-.55*lowK;
+    const body=new CANNON.Body({mass:lowF*cfg.mass*(cfg.daily?1:GDIFF[gDiff].ms)*shapeMass*(type==='big'?6:type==='hwedge'?3:type==='wedge'?1.4:type==='steel'?3:type==='feather'?.35:type==='core'?.6:type==='prism'?1.35:1),shape:nbShape(shapeType),collisionFilterGroup:B,collisionFilterMask:G|B|BA,linearDamping:0.005,angularDamping:0.05,sleepSpeedLimit:0.12,sleepTimeLimit:1});
     nbPlace(body,shapeType,c,x,py,z,s);world.addBody(body);body.sleep();
     const pl=M.pal(c[1]/hmax);let col=new THREE.Color().setHSL(pl[0],pl[1],pl[2]),mat;
     if(customCfg&&c[3]>0&&(type==='norm'||type==='wedge'||type==='hwedge'||type==='big'))col=new THREE.Color(CPAL[c[3]-1]);
@@ -979,7 +988,7 @@ function build(q){
     const mesh=new THREE.Mesh(nbGeo(shapeType),mat);
     mesh.castShadow=mesh.receiveShadow=true;mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion);scene.add(mesh);
     if(type!=='norm'&&type!=='wedge'&&type!=='hwedge'&&type!=='big')mesh.add(new THREE.LineSegments(edgeGeo,new THREE.LineBasicMaterial({color:type==='tnt'?0xffd000:0xfff2a0})));
-    const blk={body,mesh,ox:body.position.x,oy:py,oz:body.position.z,gone:false,col,type,shapeType,exploded:false,queued:false,removed:false,pvy:0,goneT:0,lastB:0,popped:false,wq:false};
+    const blk={body,mesh,lay:c[1],low:lowK,ox:body.position.x,oy:py,oz:body.position.z,gone:false,col,type,shapeType,exploded:false,queued:false,removed:false,pvy:0,goneT:0,lastB:0,popped:false,wq:false};
     body.blk=blk;blocks.push(blk);
   }
   started=false;failed=false;timeLeft=Math.ceil(cfg.time*((cfg.endless||cfg.daily||cfg.from==='cube')?1:GDIFF[gDiff].tm))+(cfg.endless?0:ups.t*4);towerH=hmax*s;smashCd=0;runCoins=0;rage=0;contUsed=0;coreDead=false;coreBlast=false;tntBoomed=0;wq=[];abCd=[0,0,0];shieldT=0;hasTnt=blocks.some(b=>b.type==='tnt');
@@ -1052,15 +1061,15 @@ ball.addEventListener('collide',e=>{
     if(ballIdx===2){const sx=ob.position.x-ball.position.x,sy=ob.position.y-ball.position.y,sz=ob.position.z-ball.position.z,sd=Math.hypot(sx,sy,sz)||1;ob.applyImpulse(new CANNON.Vec3(sx/sd*ob.mass*6,sy/sd*ob.mass*3,sz/sd*ob.mass*6),new CANNON.Vec3(0,0,0))}
   }
   const v=Math.abs(e.contact.getImpactVelocityAlongNormal());
-  if(ob&&ob.blk&&ob.mass>0&&v>5&&ob.blk.type!=='core'){
-    // extra punch: blocks the ball hits get thrown along its path, popped up and sent tumbling
-    const k=Math.min(1,(v-5)/14),bv=ball.velocity,m=ob.mass;
+  if(ob&&ob.blk&&ob.mass>0&&v>(ob.blk.low?2.5:4)&&ob.blk.type!=='core'){
+    // extra punch: blocks the ball hits get thrown along its path, popped up and sent tumbling.
+    // Bottom-layer blocks (blk.low) get a much bigger kick so the foundation pops out easily.
+    const lw=ob.blk.low||0,th=lw?2.5:4,k=Math.max(Math.min(1,(v-th)/12),lw*.4),bv=ball.velocity,m=ob.mass,bst=1.2+lw*1.6;
     ob.wakeUp();
-    ob.applyImpulse(new CANNON.Vec3(bv.x*m*.1*k,m*(.4+v*.03)*k,bv.z*m*.1*k),new CANNON.Vec3(0,0,0));
-    const sp=(1+v*.1)*k;ob.angularVelocity.x+=(Math.random()-.5)*sp*2;ob.angularVelocity.y+=(Math.random()-.5)*sp;ob.angularVelocity.z+=(Math.random()-.5)*sp*2;
+    ob.applyImpulse(new CANNON.Vec3(bv.x*m*.1*k*bst,m*(.4+v*.03)*k*(1+lw*.5),bv.z*m*.1*k*bst),new CANNON.Vec3(0,0,0));
+    const sp=(1+v*.12)*k*(1+lw*.5);ob.angularVelocity.x+=(Math.random()-.5)*sp*2;ob.angularVelocity.y+=(Math.random()-.5)*sp;ob.angularVelocity.z+=(Math.random()-.5)*sp*2;
   }
   if(v<2.5||t-lastHit<70)return;lastHit=t;thud(v);shake=Math.min(1,shake+v/28);
-  if(v>13&&slowCd<=0){slowT=0.3;slowCd=1.8}
   if(v>10){hitStop=0;fovKick=Math.min(10,fovKick+v/4);noise(.25,Math.min(.3,v/60),3500);shock(ball.position,ballMesh.material.color,Math.min(3.5,1+v/8))}
   if(v>9)vib(15);
   burst(ball.position,ballMesh.material.color,Math.min(14,Math.floor(v/1.5)),6);
@@ -1219,7 +1228,7 @@ function smash(){
     pstreak++;if(pstreak>ST.streak){ST.streak=pstreak;saveStats()}mp('str',pstreak);
     const pb=Math.round(70*smul()*(1+pk.score*.25));score+=pb;timeLeft+=.5+pk.time;addXp(3);updHud();
     popup('PERFECT SMASH! +'+pb+(pstreak>1?' · x'+pstreak:''),'#ffd000',ball.position,32);
-    slowT=.34;slowCd=0;mp('prf',1);checkAch();
+    mp('prf',1);checkAch();
     hitStop=0;shake=Math.min(2.1,shake+1.35);fovKick=Math.min(21,fovKick+17);
     shock(ball.position,new THREE.Color(0xffd000),5.8);burst(ball.position,new THREE.Color(0xffd000),42,17);
     impactPulse(2);flash();vib([42,24,75]);noise(.3,.32,3600);
@@ -1245,7 +1254,7 @@ function ult(){
     o.body.wakeUp();const f=o.body.mass*(8*(1-d/UR)+1.5);
     o.body.applyImpulse(new CANNON.Vec3(dx/d*f,Math.abs(dy/d)*f*.6+f*.4,dz/d*f),new CANNON.Vec3(.3,.3,0));
   }
-  timeLeft+=0;score+=90;updHud();flash();shake=1.4;vib([40,30,80]);slowT=.4;slowCd=0;fovKick=14;
+  timeLeft+=0;score+=90;updHud();flash();shake=1.4;vib([40,30,80]);fovKick=14;
   shock(bp,new THREE.Color(0xff3b5c),5);shock(bp,new THREE.Color(0xffffff),3);burst(bp,new THREE.Color(0xff3b5c),30,14);
   noise(.6,.45,3000);tone(80,.6,'sawtooth',.35,.2);tone(400,.3,'square',.12,.3);
   popup( '⚡ ULTRA SMASH! +90','#ff3b5c',bp,30);
@@ -2109,7 +2118,7 @@ async function renderSoc(){
 
 // ===== VERIFIED BADGES =====
 // Owner accounts are always verified. Edit this list to change who the owner is.
-const VERIFY_OWNERS=['duck'];
+const VERIFY_OWNERS=Object.freeze(['duck']);
 const VERIFY_FOLLOWERS=2000,VERIFY_FRIENDS=10000; // automatic: reaching either one verifies a player
 let vSet=null,vAt=0,vAuto={},modSet=new Set(VERIFY_OWNERS);
 function isModKey(k){return modSet.has(k)||VERIFY_OWNERS.indexOf(k)>=0}
@@ -2210,7 +2219,7 @@ async function renderChat(force){
   list.forEach(m=>{
     const by=ukey(m.by),d=document.createElement('div');d.className='cm'+(by===me?' me':'');
     const sm=document.createElement('small');sm.textContent=cleanTxt(m.by,'?',16);if(vs.has(by))sm.appendChild(vbadge(by));
-    const t=document.createElement('span');t.style.whiteSpace='pre-wrap';t.textContent=cleanTxt(m.txt,'',200);
+    const t=document.createElement('span');t.style.whiteSpace='pre-wrap';t.textContent=safeShow(cleanTxt(m.txt,'',200),m);
     d.appendChild(sm);d.appendChild(t);box.appendChild(d);
   });
   if(near)box.scrollTop=box.scrollHeight;
@@ -4350,8 +4359,11 @@ const BAD_WORDS=['fuck','shit','bitch','asshole','bastard','dick','cock','pussy'
 const LEET={a:'[a@4]',e:'[e3]',i:'[i1!|]',o:'[o0]',s:'[s$5]',t:'[t7]',l:'[l1]'};
 const BAD_RX=new RegExp('(^|[^a-z0-9])((?:'+BAD_WORDS.slice().sort((a,b)=>b.length-a.length).map(w=>w.split('').map(c=>(LEET[c]||c)+'+').join('[._-]*')).join('|')+')(?:s|es|ed|er|ers|ing|in|y|z)?)(?=$|[^a-z0-9])','gi');
 function maskWord(w){
-  // Replace each detected swear word with one single tag.
-  return '*';
+  // Swear words are tagged like F*uck (first letter, a star, then the rest).
+  // Slurs get fully starred out (N*****) so they never stay readable.
+  const n=String(w).toLowerCase().replace(/[@4]/g,'a').replace(/3/g,'e').replace(/[1!|]/g,'i').replace(/0/g,'o').replace(/[$5]/g,'s').replace(/7/g,'t').replace(/[^a-z]/g,'');
+  if(/^(nigg|fag|retard)/.test(n))return w.charAt(0)+'*'.repeat(Math.max(2,w.length-1));
+  return w.charAt(0)+'*'+w.slice(1);
 }
 function filterBad(s){return String(s==null?'':s).replace(BAD_RX,(a,pre,w)=>pre+maskWord(w))}
 const _ctOrig=cleanTxt;
@@ -4603,7 +4615,7 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
    '<div id="mbody">'+
    '<select id="mlen" title="Ban length"></select>'+
    '<input class="inp" id="mreason" maxlength="150" placeholder="Moderator message (shown to the player)" autocomplete="off">'+
-   '<div id="mtabs"><button data-t="levels" class="on">Levels</button><button data-t="users">Players</button><button data-t="boards">🏆 Boards</button><button data-t="banned">Banned</button><button data-t="wave">🌊 Ban wave</button><button data-t="mods" id="mtmods">✔ Mods</button></div>'+
+   '<div id="mtabs"><button data-t="levels" class="on">Levels</button><button data-t="users">Players</button><button data-t="boards">🏆 Boards</button><button data-t="frags">🎯 Flags</button><button data-t="safety">🛡 Safety</button><button data-t="banned">Banned</button><button data-t="wave">🌊 Ban wave</button><button data-t="mods" id="mtmods">✔ Mods</button></div>'+
    '<select id="mbmode" style="display:none"></select>'+
    '<input class="inp" id="mq" maxlength="20" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false">'+
    '<div id="mmsg"></div><div id="mlist"></div>'+
@@ -4656,7 +4668,7 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
     btns.push(arm(mkBtn(bi?'':'x'),bi?'Unban':'🚫 Ban',()=>setBan(k,!bi,{len:len(),msg:note(),uid:uid})));
     btns.push(arm(mkBtn(),li?'Unhide LB':'🏆 LB ban',()=>setLbBan(k,!li,{len:len(),msg:note()})));
   }
-  const status=k=>{const a=[],bi=banInfo(k),li=lbInfo(k);if(bi)a.push('BANNED '+fmtLeft(bi.u));if(li)a.push('LB-BANNED '+fmtLeft(li.u));if(isOwnerKey(k))a.push('owner');else if(isModKey(k))a.push('moderator');return a.join(' · ')};
+  const status=k=>{const a=[],bi=banInfo(k),li=lbInfo(k);if(bi)a.push('BANNED '+fmtLeft(bi.u));if(li)a.push('LB-BANNED '+fmtLeft(li.u));const fg=fragMap[k];if(fg&&+fg.n>0)a.push('🎯 '+fg.n+'/'+FRAG_MAX+' flags');if(isOwnerKey(k))a.push('owner');else if(isModKey(k))a.push('moderator');return a.join(' · ')};
 
   async function render(){
     const id=++rid,L=$('mlist'),q=ukey($('mq').value.trim());
@@ -4665,6 +4677,8 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
     L.textContent='Loading…';
     await loadBans(true);if(id!==rid)return;
     await loadVerified();if(id!==rid)return;
+    try{const fm=await dbJson('/frags.json');fragMap=(fm&&typeof fm==='object')?fm:{}}catch(e){fragMap={}}
+    if(id!==rid)return;
     const out=[];
     try{
       if(tab==='levels'){
@@ -4707,6 +4721,31 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
           out.push(row('🏆 '+k+' (leaderboard)',a?recSub(a):'expired',[arm(mkBtn(),a?'Unhide':'Clear',()=>setLbBan(k,false))]));
         });
         if(!out.length)msg('Nobody is banned.');
+      }else if(tab==='frags'){
+        Object.keys(fragMap).filter(k=>fragMap[k]&&+fragMap[k].n>0&&(!q||k.includes(q))).sort((a,b)=>(+fragMap[b].n)-(+fragMap[a].n)||(+fragMap[b].t||0)-(+fragMap[a].t||0)).forEach(k=>{
+          const f=fragMap[k],btns=[];
+          btns.push(arm(mkBtn(),'Reset',()=>dbDel('/frags/'+k)));
+          banBtns(k,'',btns);
+          const bs=banInfo(k)?' · BANNED '+fmtLeft(banInfo(k).u):'';
+          out.push(row('🎯 '+k,(+f.n)+'/'+FRAG_MAX+' flags · last “'+String(f.w||'?').slice(0,20)+'” in '+String(f.p||'?').slice(0,12)+' · '+fragAgo(+f.t)+bs,btns,isModKey(k)?k:''));
+        });
+        if(!out.length)msg('Nobody has been flagged yet ✔');
+      }else if(tab==='safety'){
+        const sm=await dbJson('/safety.json');if(id!==rid)return;
+        const ids=Object.keys(sm||{}).filter(i=>sm[i]&&typeof sm[i]==='object').sort((a,b)=>(+sm[b].t||0)-(+sm[a].t||0));
+        const tgt=r=>ukey(r.c==='report'?r.to:r.by),cnt={};
+        ids.forEach(i=>{if(sm[i].c!=='report'){const k=tgt(sm[i]);cnt[k]=(cnt[k]||0)+1}});
+        const NAMES={contact:'📵 Contact info',dating:'💔 Dating talk',probe:'❓ Personal questions'};
+        ids.filter(i=>!q||tgt(sm[i]).includes(q)).slice(0,40).forEach(i=>{
+          const r=sm[i],k=tgt(r),btns=[];
+          btns.push(arm(mkBtn(),'Dismiss',()=>dbDel('/safety/'+i)));
+          if(validUser(k))banBtns(k,'',btns);
+          const body=r.c==='report'
+            ?'reported by '+String(r.by||'?').slice(0,16)+' · '+(Array.isArray(r.m)?r.m.slice(-4).map(x=>String(x.by||'?').slice(0,10)+': '+String(x.x||'').slice(0,60)).join(' / '):'')
+            :'“'+String(r.x||'').slice(0,120)+'” · to '+String(r.to||'?').slice(0,16)+' · '+(cnt[k]||1)+' flagged from this player';
+          out.push(row((r.c==='report'?'🚩 Report':(NAMES[r.c]||'🛡 Safety'))+' · '+k,body+' · '+fragAgo(+r.t),btns,isModKey(k)?k:''));
+        });
+        if(!out.length)msg('Nothing to review ✔');
       }else if(tab==='mods'){
         const inp=document.createElement('input');inp.className='inp';inp.id='mnew';inp.maxLength=16;inp.placeholder='username to make a moderator';inp.autocomplete='off';inp.autocapitalize='off';
         const add=document.createElement('button');add.className='pri';add.style.cssText='display:block;width:100%;margin:8px 0 0;font-size:14px;padding:10px';
@@ -4806,6 +4845,253 @@ body .logo{animation:woUiEnter .5s ease both,woGlow 3.5s ease-in-out 1s infinite
     });
   };
 })();
+
+// ---------- 4) FRAG SYSTEM: forbidden words = frags, the 4th frag = auto-ban ----------
+const FRAG_MAX=4;                    // the 4th frag bans the account (frag 1 warns "3 more times")
+const FRAG_BAN_MS=7*86400000;        // auto-ban length. Set to 0 for a permanent ban.
+let fragMap={};                      // /frags from the database (the mod menu fills this)
+const FB_LK='wo_fragban';
+function hasBad(s){s=String(s==null?'':s);return filterBad(s)!==s}
+function firstBad(s){let f='';String(s==null?'':s).replace(BAD_RX,(a,p,w)=>{if(!f)f=maskWord(w);return a});return f}
+function fragAgo(t){
+  if(!t)return 'unknown time';
+  const m=Math.max(0,Math.floor((Date.now()-t)/60000));
+  if(m<1)return 'just now';if(m<60)return m+' min ago';
+  const h=Math.floor(m/60);return h<48?h+' h ago':Math.floor(h/24)+' days ago';
+}
+const fragKey=k=>'wo_frags_'+k,fragSyncKey=k=>'wo_fragsync_'+k;
+const fragLocal=k=>Math.max(0,parseInt(lsGet(fragKey(k),'0'),10)||0);
+async function fragCloud(k){
+  if(!CLOUD)return null;
+  try{
+    const r=await Promise.race([fetch(CLOUD+'/frags/'+k+'.json',{raw:1}),new Promise((_,j)=>setTimeout(j,3000))]);
+    if(!r.ok)return null;
+    const d=await r.json();return{n:(d&&typeof d==='object')?(+d.n||0):0};
+  }catch(e){return null}
+}
+function fragBanRec(){try{return JSON.parse(lsGet(FB_LK,'null'))}catch(e){return null}}
+
+// device-side copy of the ban, so it still works if the database refuses the write
+const _biFrag=banInfo;
+banInfo=function(n){
+  const r=_biFrag.apply(this,arguments);if(r)return r;
+  const l=fragBanRec();
+  if(l&&l.k&&n&&ukey(n)===l.k&&(l.u===0||l.u>Date.now())){
+    if(l.cloud&&banAt&&!banMap[l.k]){lsSet(FB_LK,'null');return null}   // a moderator lifted it
+    return{u:l.u,r:l.r,by:'auto-mod',t:l.t};
+  }
+  return null;
+};
+
+async function fragPushBan(k,rec){
+  let ok=false;
+  try{
+    const tok=await xTokGet(),q=tok?'?auth='+encodeURIComponent(tok):'';
+    const put=(p,b)=>_xf(CLOUD+p+'.json'+q,{method:'PUT',body:JSON.stringify(b)}).then(r=>r.ok).catch(()=>false);
+    ok=await put('/banned/'+k,rec);
+    const uid=xUid();if(uid&&/^[A-Za-z0-9]{10,40}$/.test(uid))await put('/bannedUid/'+uid,rec);
+  }catch(e){}
+  return ok;
+}
+async function fragBan(k,n){
+  const t=Date.now();
+  const rec={t:t,u:FRAG_BAN_MS?t+FRAG_BAN_MS:0,by:'auto-mod',r:('Auto-mod: '+n+' language flags').slice(0,150)};
+  lsSet(FB_LK,JSON.stringify({k:k,u:rec.u,r:rec.r,t:t,cloud:false}));
+  if(await fragPushBan(k,rec)){
+    banAt=0;await loadBans(true);
+    const l=fragBanRec();if(l&&banMap[k]){l.cloud=true;lsSet(FB_LK,JSON.stringify(l))}
+  }
+}
+
+// the warning popup
+function showFragPop(o){
+  let w=document.getElementById('fragpop');if(w)w.remove();
+  w=document.createElement('div');w.id='fragpop';w.className='ov';w.style.zIndex=96;
+  const c=document.createElement('div');c.className='card';c.style.cssText='max-width:400px;border-color:#ff3b5c;box-shadow:8px 8px 0 #000,0 0 28px rgba(255,59,92,.35)';
+  const h=document.createElement('div');h.className='logo small';h.style.color='#ff3b5c';
+  h.textContent=o.ban?'🚫 BANNED':'⚠ WARNING';c.appendChild(h);
+  const pips=document.createElement('div');pips.style.cssText='font-size:26px;letter-spacing:.2em;margin:10px 0 2px';
+  for(let i=0;i<FRAG_MAX;i++){const s=document.createElement('span');s.textContent='●';s.style.color=(o.staff?false:i<o.n)?'#ff3b5c':'#2a3470';pips.appendChild(s)}
+  c.appendChild(pips);
+  const cnt=document.createElement('div');cnt.className='sm';cnt.style.margin='0 0 10px';
+  cnt.textContent=o.staff?'Staff preview':'Flag '+o.n+' of '+FRAG_MAX;c.appendChild(cnt);
+  const said=document.createElement('div');said.className='tag';
+  said.textContent='Forbidden word: “'+String(o.word).slice(0,20)+'” (in '+o.where+')';c.appendChild(said);
+  const p=document.createElement('div');p.style.cssText='font-size:14px;line-height:1.5;font-weight:700';
+  if(o.ban){
+    const len=FRAG_BAN_MS?Math.round(FRAG_BAN_MS/86400000)+' days':'forever';
+    p.textContent='That was flag '+FRAG_MAX+' of '+FRAG_MAX+'. Your account has been banned for '+len+'. If you think this is a mistake, ask the owner or a moderator.';
+  }else if(o.staff){
+    p.textContent='Players get flagged in moderation for this, and are banned if they do it '+(FRAG_MAX-1)+' more times. Staff are never flagged, so nothing was counted.';
+  }else{
+    const left=FRAG_MAX-o.n;
+    p.textContent='Your account just got flagged in moderation. If you do this '+left+' more time'+(left===1?'':'s')+', you will be banned.';
+  }
+  c.appendChild(p);
+  const ok=document.createElement('button');ok.className='pri';ok.style.cssText='display:block;width:100%;margin:14px 0 0';
+  ok.textContent=o.ban?'OK':'I understand';
+  ok.onclick=()=>{
+    w.remove();
+    if(o.ban){clearInterval(chatT);try{hideOv('chat');hideOv('bld')}catch(e){}logout();const b=banInfo(o.key);if(b)woToast(banText(b),6000)}
+  };
+  c.appendChild(ok);w.appendChild(c);document.body.appendChild(w);
+  try{tone(o.ban?140:220,.35,'sawtooth',.14,.6)}catch(e){}
+}
+
+// give the signed-in player a frag
+async function fragPlayer(where,raw){
+  const word=firstBad(raw)||'***';
+  if(!sess||!validUser(sess))return{n:0,ban:false};
+  const k=ukey(sess);
+  if(isModKey(k)){showFragPop({n:0,word:word,where:where,staff:true,key:k});return{n:0,ban:false}}
+  const cl=await fragCloud(k);
+  const base=(cl&&lsGet(fragSyncKey(k),'')==='1')?cl.n:Math.max(fragLocal(k),cl?cl.n:0);
+  const n=base+1,ban=n>=FRAG_MAX;
+  lsSet(fragKey(k),String(n));
+  const rec={n:n,t:Date.now(),w:word,p:where};
+  const save=(CLOUD?fetch(CLOUD+'/frags/'+k+'.json',{method:'PUT',body:JSON.stringify(rec)}).then(r=>{if(r.ok)lsSet(fragSyncKey(k),'1')}).catch(()=>{}):Promise.resolve());
+  if(ban){await save;await fragBan(k,n)}
+  showFragPop({n:n,word:word,where:where,ban:ban,key:k});
+  return{n:n,ban:ban};
+}
+
+// hook 1: friend chat (message still sends, with the word tagged)
+const _scFrag=sendChat;
+sendChat=async function(){
+  const inp=$('cin'),raw=inp?inp.value:'';
+  if(sess&&hasBad(raw)){
+    inp.value=filterBad(raw);                       // tag it right away so a second tap can't double-frag
+    const r=await fragPlayer('chat',raw);
+    if(r.ban){inp.value='';return}
+  }
+  return _scFrag.apply(this,arguments);
+};
+// hook 2: level names
+const _plFrag=publishLevel;
+publishLevel=async function(){
+  const inp=$('ename'),raw=inp?inp.value:'';
+  if(sess&&hasBad(raw)){
+    inp.value=filterBad(raw);
+    const r=await fragPlayer('level name',raw);
+    if(r.ban){inp.value='';return}
+  }
+  return _plFrag.apply(this,arguments);
+};
+
+
+// ---------- 5) SAFETY: no contact details, dating talk or personal questions (anti-grooming) ----------
+const PLAT='snap(?:chat)?|insta(?:gram)?|discord|kik|whats\\s?app|telegram|tik\\s?tok|skype|facetime|messenger|facebook|twitter|signal|viber|wechat|roblox|youtube';
+const SAFE_RX={
+  contact:new RegExp('\\b\\d{10,}\\b|\\b\\d{3}[\\s.\\-)]+\\d{3,4}[\\s.\\-]+\\d{3,4}\\b'
+    +'|[a-z0-9._+-]+\\s*(?:@|\\(at\\)|\\bat\\b)\\s*[a-z0-9-]+\\s*(?:\\.|\\(dot\\)|\\bdot\\b)\\s*(?:com|net|org|co|io|gg|me|uk)\\b'
+    +'|https?:\\/\\/|\\bwww\\.|\\b[a-z0-9-]{2,}\\.(?:com|net|org|gg|io|ly|tv|me|co|xyz)\\b'
+    +'|\\b(?:add|dm|msg|text|follow|message|find|hit|contact|call)\\s+me\\b[^.!?]{0,20}\\b(?:'+PLAT+')\\b'
+    +'|\\bmy\\s+(?:'+PLAT+')\\s*(?:is\\b|[:=])|\\b(?:'+PLAT+')\\s*(?:[:=@]|user(?:name)?\\b|id\\b|handle\\b)|(?:^|\\s)@[a-z0-9_.]{3,}','i'),
+  probe:/\bhow\s+old\s+(?:are|r)\s+(?:you|u)\b|\bwhat(?:'s|s| is)\s+your\s+(?:age|asl|address|real\s+name|school|number|phone)\b|\basl\b|\b(?:are|r)\s+(?:you|u)\s+(?:a\s+)?(?:girl|boy|male|female)\b|\bwhere\s+(?:do|did)\s+(?:you|u)\s+(?:live|go\s+to\s+school)\b|\bwhat\s+school\b|\bsend\s+(?:me\s+)?(?:a\s+)?(?:pics?|photos?|selfie|pictures?|video)\b|\bshow\s+(?:me\s+)?(?:your\s+)?(?:face|body)\b|\bfacecam\b|\bvideo\s*call\b|\b(?:don'?t|do\s+not)\s+tell\s+(?:your\s+)?(?:mom|mum|dad|parents?|anyone|anybody)\b|\b(?:our|a)\s+(?:little\s+)?secret\b|\bare\s+(?:you|u)\s+alone\b|\bparents?\s+(?:home|asleep|out)\b|\bcome\s+over\b|\bmeet\s+(?:up|me|irl)\b|\birl\b/i,
+  dating:/\b(?:girl|boy)\s*friend\b|\b(?:bf|gf)\b|\bdate\s+(?:me|you)\b|\bdating\b|\bbe\s+my\s+(?:girl|boy|bae|babe|valentine|crush|wife|husband|gf|bf)|\bkiss(?:es|ing)?\b|\bsexy\b|\bnudes?\b|\bflirt|\bhook\s*up\b|\bmake\s*out\b|\bbabe\b|\bcrush\s+on\s+(?:you|u)\b/i
+};
+function safetyCheck(s){
+  s=String(s==null?'':s).toLowerCase();if(s.length<3)return '';
+  const v=[s,s.replace(/\b(?:[a-z][\s._-]){2,}[a-z]\b/g,m=>m.replace(/[\s._-]/g,''))];   // catches "s n a p"
+  for(const c of ['contact','probe','dating'])for(const t of v)if(SAFE_RX[c].test(t))return c;
+  return '';
+}
+async function safetyLog(c,txt,where,to,by){
+  if(!CLOUD||!sess||isModKey(ukey(sess)))return;
+  try{await fetch(CLOUD+'/safety.json',{method:'POST',body:JSON.stringify({c:c,by:by||sess,to:to||'',w:where,x:rawTxt(txt,200),t:Date.now()})})}catch(e){}
+}
+const safetySeen=new Set();
+function safeShow(s,m){
+  const c=safetyCheck(s);if(!c)return s;
+  if(m&&m.by&&ukey(m.by)!==ukey(sess)){const id=ukey(m.by)+':'+(m.id||m.t);if(!safetySeen.has(id)){safetySeen.add(id);safetyLog(c,s,'chat (received)',sess,m.by)}}
+  return '🛡 Message hidden for safety';
+}
+const SAFE_MSG={
+  contact:'Don’t share phone numbers, emails, social media names or links. Keep chatting inside the game.',
+  dating:'Chat here is for friends playing together, not for dating or romance.',
+  probe:'Don’t ask people for their age, where they live, their school or photos, and don’t share yours. Never agree to meet up.',
+  reported:'Thanks for telling us. A moderator will look at this chat.'
+};
+function showSafetyPop(cat,staff){
+  let w=document.getElementById('safepop');if(w)w.remove();
+  w=document.createElement('div');w.id='safepop';w.className='ov';w.style.zIndex=97;
+  const c=document.createElement('div');c.className='card';c.style.cssText='max-width:400px;border-color:'+(cat==='reported'?'#16c45a':'#ff3b5c');
+  const h=document.createElement('div');h.className='logo small';h.style.color=cat==='reported'?'#16c45a':'#ff3b5c';
+  h.textContent=cat==='reported'?'🚩 REPORT SENT':'🛡 NOT SENT';c.appendChild(h);
+  const p=document.createElement('div');p.style.cssText='font-size:14px;line-height:1.5;font-weight:700;margin-top:12px';p.textContent=SAFE_MSG[cat]||SAFE_MSG.contact;c.appendChild(p);
+  if(cat!=='reported'){
+    const q=document.createElement('div');q.className='tag';
+    q.style.fontSize='12px';
+    q.textContent=staff?'Staff preview: this was not logged.':'A moderator may review this message. If someone makes you feel uncomfortable, tell a parent or trusted adult and tap 🚩 Report.';
+    c.appendChild(q);
+  }
+  const ok=document.createElement('button');ok.className='pri';ok.style.cssText='display:block;width:100%;margin:14px 0 0';ok.textContent='OK';
+  ok.onclick=()=>w.remove();c.appendChild(ok);w.appendChild(c);document.body.appendChild(w);
+}
+// hook 1: chat (runs before the swear-word hook)
+const _scSafe=sendChat;
+sendChat=async function(){
+  const inp=$('cin'),raw=inp?inp.value:'',cat=sess?safetyCheck(raw):'';
+  if(cat){inp.value='';showSafetyPop(cat,isModKey(ukey(sess)));safetyLog(cat,raw,'chat',chatWith);return}
+  return _scSafe.apply(this,arguments);
+};
+// hook 2: level names
+const _plSafe=publishLevel;
+publishLevel=async function(){
+  const inp=$('ename'),raw=inp?inp.value:'',cat=sess?safetyCheck(raw):'';
+  if(cat){inp.value='';showSafetyPop(cat,isModKey(ukey(sess)));safetyLog(cat,raw,'level name','');return}
+  return _plSafe.apply(this,arguments);
+};
+// player reports: sends the last messages of this chat to the moderators (tap twice to confirm)
+let reportArm=0;
+async function reportChat(){
+  if(!chatWith||!sess)return;
+  const b=$('creport');
+  if(!reportArm){reportArm=1;b.textContent='Tap again to report';setTimeout(()=>{reportArm=0;b.textContent='🚩 Report'},3000);return}
+  reportArm=0;b.textContent='🚩 Report';
+  if(!CLOUD){$('cerr').textContent='Reports need an internet connection.';return}
+  let list=[];try{list=await chatFetch(pairKey(ukey(sess),chatWith))}catch(e){}
+  const m=list.slice(-12).map(x=>({by:cleanTxt(x.by,'?',16),x:rawTxt(x.txt,150),t:+x.t||0}));
+  try{
+    const r=await fetch(CLOUD+'/safety.json',{method:'POST',body:JSON.stringify({c:'report',by:sess,to:chatWith,m:m,t:Date.now()})});
+    if(!r.ok)throw 0;showSafetyPop('reported');
+  }catch(e){$('cerr').textContent='Could not send the report. Try again.'}
+}
+$('creport').onclick=()=>{audioInit();reportChat()};
+
+
+// ---------- 6) DEVELOPER-TOOLS GUARD: F12 / inspect shortcuts refresh the game ----------
+(function(){
+  // who is really signed in (read from the login token, not from `sess`)
+  const tokKey=()=>{try{const t=JSON.parse(lsGet('wo_tok','null'));if(!t||!t.id)return '';const p=JSON.parse(atob(t.id.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));const m=String(p.email||'').toLowerCase();return m.slice(-8)==='@wo.game'?m.slice(0,-8):''}catch(e){return ''}};
+  const isStaff=()=>{const k=tokKey();return !!k&&k===ukey(sess)&&isModKey(k)};   // signed-in owners/moderators can still use their tools
+  const hit=e=>{
+    const c=e.ctrlKey||e.metaKey,k=e.code;
+    return e.key==='F12'||k==='F12'
+      ||(c&&e.shiftKey&&['KeyI','KeyJ','KeyC','KeyK','KeyE'].indexOf(k)>=0)       // Ctrl+Shift+I / J / C / K / E
+      ||(e.metaKey&&e.altKey&&['KeyI','KeyJ','KeyC','KeyU'].indexOf(k)>=0)         // Mac: Cmd+Opt+I / J / C / U
+      ||(c&&k==='KeyU');                                                           // view source
+  };
+  addEventListener('keydown',e=>{
+    if(!hit(e)||isStaff())return;
+    e.preventDefault();e.stopImmediatePropagation();location.reload();
+  },true);
+  addEventListener('contextmenu',e=>{
+    const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||isStaff())return;
+    e.preventDefault();                                                            // no right-click > Inspect
+  },true);
+  // tools opened from the browser menu: console.log only formats this object while the tools are open
+  let seen=false;const probe=new Image();Object.defineProperty(probe,'id',{get(){seen=true;return ''}});
+  function autoReload(){
+    let a=[];try{a=JSON.parse(sessionStorage.getItem('wo_dtr')||'[]')}catch(e){}
+    const now=Date.now();a=a.filter(x=>now-x<60000);
+    if(a.length>=5)return;                                                         // never trap a player in a refresh loop
+    a.push(now);try{sessionStorage.setItem('wo_dtr',JSON.stringify(a))}catch(e){}
+    location.reload();
+  }
+  setInterval(()=>{seen=false;console.log(probe);if(seen&&!isStaff())autoReload()},1500);
+})();
+
 
 // Populate the visible home-screen leaderboard preview on startup.
 if (document.getElementById("lbpreview")) loadGlobalBoard();
@@ -6457,7 +6743,7 @@ ball.addEventListener('collide',e=>{
  const ice=tx==='omnifrost',c=hb.body.position;let n=0;
  for(const o of blocks){if(o.removed||o.gone)continue;const q=o.body.position;if(Math.hypot(q.x-c.x,q.y-c.y,q.z-c.z)<=FX_R&&hold(o,ice?'ice':'fire'))n++}
  if(n){const k=ice?cI:cF,k2=ice?cW:cY;burst(c,k,34,14);burst(c,k2,18,10);shock(c,k,4.2);setTimeout(()=>shock(c,k2,2.4),70);
-  shake=Math.min(1.3,shake+.55);fovKick=Math.min(12,fovKick+5);bp=1.35;vib(35);if(slowCd<=0){slowT=.2;slowCd=1}
+  shake=Math.min(1.3,shake+.55);fovKick=Math.min(12,fovKick+5);bp=1.35;vib(35);
   score+=n*5;updHud();popup(ice?'❄ FROZEN x'+n+'!':'🔥 MOLTEN x'+n+'!',ice?'#9fe8ff':'#ff8a30',{x:c.x,y:c.y+.8,z:c.z},28);
   if(ice){tone(2200,.12,'triangle',.14,.4);tone(1400,.25,'sine',.12,.6);noise(.18,.25,6000)}else{tone(110,.35,'sawtooth',.2,2);tone(330,.15,'square',.08,1.5);noise(.3,.3,1500)}}
 });
@@ -8116,7 +8402,7 @@ function fire(){
     }
     shock({x:0,y:towerH*.4,z:0},new THREE.Color(0xff00d4),9);
     smashCd=1.5;setTimeout(()=>{busy=false},1500);
-  },550);
+  },180);
 }
 const _sm=smash;
 smash=function(){
@@ -8324,8 +8610,357 @@ window.WOFX=function(dt,now){
   fluke.rotation.z=fphi+Math.sin(t*7)*.22;
   glow.color.setHex(0x6fd0ff);glow.intensity=5;if(Math.random()<.3)burst(ballMesh.position,new THREE.Color(Math.random()<.5?0x9fe8ff:0xffd23a),2,4)}
  else if(hid){ballMesh.material.visible=true;hid=false}
- if(T>=0){if(uiOpen||!mine())end();else if(!paused){T+=dt;if(!hit){timeLeft=held;if(T>=2)boom()}draw();if(T>3.2)end()}}
+ if(T>=0){if(uiOpen||!mine())end();else if(!paused){T+=dt*3;if(!hit){timeLeft=held;if(T>=2)boom()}draw();if(T>3.2)end()}}
 };
+})();
+</script>
+<script id="wo-physics">
+(function(){
+ /* ===== SATISFYING PHYSICS PASS ===== */
+ // 1) Snappier falls: awake blocks feel ~30% extra gravity, so debris drops with weight instead of floating.
+ world.addEventListener('preStep',function(){
+  const g=Math.abs(world.gravity.y)*.3;
+  for(const b of blocks){
+   const d=b.body;
+   if(b.removed||b.fx||!d.mass||d.sleepState===CANNON.Body.SLEEPING)continue;
+   d.force.y-=d.mass*g;
+  }
+ });
+ // 2) Domino effect: when a block is knocked out, everything resting on / next to it wakes up and
+ //    gets a small nudge, so the tower collapses straight away instead of hanging in the air.
+ let lastPop=0;
+ function domino(){
+  const now=performance.now();
+  for(const b of blocks){
+   if(!b.gone||b.removed||b._dm)continue;
+   b._dm=1;
+   const p=b.body.position;
+   for(const o of blocks){
+    if(o===b||o.removed||o.gone||o.fx||!o.body.mass)continue;
+    const q=o.body.position,dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z;
+    if(dy>-.3&&dy<2.8&&Math.hypot(dx,dz)<1.5){
+     const m=o.body.mass;o.body.wakeUp();
+     o.body.applyImpulse(new CANNON.Vec3(dx*m*.35,-m*.5,dz*m*.35),new CANNON.Vec3(0,0,0));
+    }
+   }
+   // foundation block knocked out: a little extra feedback
+   if((b.low||0)>.5&&now-lastPop>900){
+    lastPop=now;shake=Math.min(1.4,shake+.4);
+    try{popup('💥 FOUNDATION!','#ffd000',b.body.position,24);tone(95,.22,'sawtooth',.22,.5)}catch(e){}
+   }
+  }
+ }
+ const _prev=window.WOFX;
+ window.WOFX=function(dt,now){
+  try{domino()}catch(e){}
+  if(_prev)_prev.apply(this,arguments);
+ };
+})();
+</script>
+<script id="wo-anticheat">
+(function(){
+'use strict';
+/* =====================================================================
+   WRECKING ORBIT ANTI-CHEAT  (client side)
+   - Coins can only go up through addCoins(); anything else = wipe + leaderboard ban
+   - Mod menu / owner panel / verification / ban tools: staff only, else instant ban
+   - Forged social writes (fake followers / friends) = instant ban
+   NOTE: this runs in the player's browser, so it raises the bar but cannot be
+   bullet-proof. The real wall is your Firebase database rules.
+   ===================================================================== */
+const OWNERS=VERIFY_OWNERS;                 // frozen array of owner usernames
+const LK='wo_acban',SALT='wo-ac|7f3a91|duck|v1',KEYRX=/^[a-z0-9_]{3,16}$/;
+const MODES=['overall','classic','endless','daily','cube','keyrun','brick','meteor','hop'];
+const SINGLE_MAX=20000,WINDOW_MAX=40000;     // coin plausibility caps (per call / per 10 s)
+const rawFetch=window.fetch;
+const $$=id=>document.getElementById(id);
+
+/* ---------- identity: who is REALLY signed in (read from the login token, not from `sess`) ---------- */
+function realKey(){
+  try{
+    const t=JSON.parse(localStorage.getItem('wo_tok')||'null');
+    if(!t||!t.id)return '';
+    const p=JSON.parse(atob(t.id.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    const m=String(p.email||'').toLowerCase();
+    return m.slice(-8)==='@wo.game'?m.slice(0,-8):'';
+  }catch(e){return ''}
+}
+const myKey=()=>realKey()||ukey(sess);
+
+/* ---------- trusted staff lists, fetched by us straight from the database ---------- */
+let trustedMods=new Set(OWNERS),trustedVer=new Set(OWNERS),trustAt=0;
+async function refreshTrust(force){
+  if(typeof CLOUD==='undefined'||!CLOUD)return;
+  if(!force&&Date.now()-trustAt<4000)return;
+  trustAt=Date.now();
+  try{
+    const r=await Promise.all([rawFetch(CLOUD+'/mods.json',{raw:1}),rawFetch(CLOUD+'/verified.json')]);
+    if(!r[0].ok||!r[1].ok)return;
+    const m=await r[0].json(),v=await r[1].json(),ms=new Set(OWNERS),vs=new Set(OWNERS);
+    if(m&&typeof m==='object')Object.keys(m).forEach(k=>{k=ukey(k);if(m[k]===true&&KEYRX.test(k))ms.add(k)});
+    if(v&&typeof v==='object')Object.keys(v).forEach(k=>{const q=ukey(k);if(v[k]&&KEYRX.test(q))vs.add(q)});
+    ms.forEach(k=>vs.add(k));
+    trustedMods=ms;trustedVer=vs;
+  }catch(e){}
+}
+const staffNow=()=>{const k=realKey();return !!k&&k===ukey(sess)&&(OWNERS.indexOf(k)>=0||trustedMods.has(k))};
+const ownerNow=()=>{const k=realKey();return !!k&&k===ukey(sess)&&OWNERS.indexOf(k)>=0};
+const isAllowed=lv=>lv==='owner'?ownerNow():staffNow();
+async function confirmAllowed(lv){          // re-check against fresh data before punishing anyone
+  if(isAllowed(lv))return true;
+  await refreshTrust(true);
+  return isAllowed(lv);
+}
+
+/* ---------- local ban record ---------- */
+const localRec=()=>{try{return JSON.parse(localStorage.getItem(LK)||'null')}catch(e){return null}};
+const saveRec=r=>{try{localStorage.setItem(LK,JSON.stringify(r))}catch(e){}};
+let banned=false,curKind='';
+
+function sign(s){let a=2166136261>>>0,b=5381;const t=SALT+'|'+s+'|'+SALT;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a^=c;a=Math.imul(a,16777619)>>>0;b=((b<<5)+b+c)>>>0}return a.toString(36)+'.'+b.toString(36)}
+function setSig(v){try{localStorage.setItem('wo_coins_sig',sign(String(v)))}catch(e){}}
+
+function wipeCoins(){
+  try{
+    coins=0;runCoins=0;lastCoins=0;budget=0;
+    localStorage.setItem('wo_coins','0');setSig('0');
+    ['coins','tcoins'].forEach(id=>{const e=$$(id);if(e)e.textContent='0'});
+  }catch(e){}
+}
+
+/* ---------- the ban itself ---------- */
+async function pushCloud(rec){
+  if(typeof CLOUD==='undefined'||!CLOUD)return false;
+  const k=rec.k;if(!KEYRX.test(k))return false;
+  const body={t:rec.t,u:0,by:'anti-cheat',r:('Anti-cheat: '+rec.r).slice(0,150)};
+  const w=(path,method,b)=>rawFetch(CLOUD+path+'.json',{method:method,body:b===undefined?undefined:JSON.stringify(b)}).then(r=>r.ok).catch(()=>false);
+  let uid='';try{uid=xUid()}catch(e){}
+  let ok=await w('/lbBan/'+k,'PUT',body);
+  if(rec.kind==='full'){
+    const b=await w('/banned/'+k,'PUT',body);ok=b;
+    if(uid&&/^[A-Za-z0-9]{10,40}$/.test(uid))await w('/bannedUid/'+uid,'PUT',body);
+  }
+  await w('/cheatflags/'+k+'/'+Date.now().toString(36),'PUT',{t:rec.t,r:rec.r,kind:rec.kind});   // audit trail
+  // take them off every board
+  try{
+    if(uid)await w('/scores/'+uid,'DELETE');
+    if(uid)for(const m of MODES)await w('/lb/'+m+'/'+uid,'DELETE');
+    await w('/daily/'+dayStr(new Date())+'/'+k,'DELETE');
+  }catch(e){}
+  return ok;
+}
+function showBan(rec){
+  const txt=(rec.kind==='full'?'🚫 BANNED':'🏆 LEADERBOARD BAN')+' · '+rec.r;
+  if(rec.kind==='lb'){
+    try{woToast('🏆 Leaderboard ban (anti-cheat): '+rec.r+'. Your coins were wiped.',9000)}catch(e){}
+    return;
+  }
+  try{paused=true;uiOpen=true}catch(e){}
+  let d=$$('acban');if(d)d.remove();
+  d=document.createElement('div');d.id='acban';
+  d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(3,6,24,.98);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:ui-monospace,Menlo,Consolas,monospace';
+  const h=document.createElement('div');h.style.cssText='font-size:34px;font-weight:900;color:#ff3b5c;margin-bottom:12px';h.textContent='🚫 BANNED';
+  const p=document.createElement('div');p.style.cssText='font-size:15px;max-width:420px;line-height:1.5';p.textContent=txt.replace('🚫 BANNED · ','')+'. If you think this is a mistake, contact the owner.';
+  d.append(h,p);document.body.appendChild(d);
+  try{logout()}catch(e){}
+}
+async function autoBan(reason,kind){
+  if(banned&&!(kind==='full'&&curKind!=='full'))return;banned=true;curKind=kind;
+  const rec={k:myKey(),kind:kind,r:String(reason).slice(0,120),t:Date.now(),cloud:false};
+  saveRec(rec);
+  wipeCoins();                 // money is wiped for every kind of ban
+  showBan(rec);
+  rec.cloud=await pushCloud(rec);saveRec(rec);
+}
+async function violation(reason,kind,opt){
+  opt=opt||{};
+  if(await confirmAllowed(opt.level||'staff'))return false;
+  if(banned&&!(kind==='full'&&curKind!=='full')){wipeCoins();return false}
+  if(opt.confirm&&!(await opt.confirm()))return false;
+  await autoBan(reason,kind);
+  return true;
+}
+
+/* ---------- local ban enforcement (this device) ---------- */
+const _bi=banInfo,_li=lbInfo;
+banInfo=function(n){
+  const r=_bi.apply(this,arguments);if(r)return r;
+  const l=localRec();
+  if(l&&l.kind==='full'&&(!n||(l.k&&ukey(n)===l.k)))return{u:0,r:'Anti-cheat: '+l.r,by:'anti-cheat',t:l.t};
+  return null;
+};
+lbInfo=function(n){
+  const r=_li.apply(this,arguments);if(r)return r;
+  const l=localRec();
+  if(l&&(!n||(l.k&&ukey(n)===l.k)))return{u:0,r:'Anti-cheat: '+l.r,by:'anti-cheat',t:l.t};
+  return null;
+};
+const _sa=submitAuth;
+submitAuth=async function(){
+  const l=localRec();
+  if(l&&l.kind==='full'){setAMsg('🚫 Banned by anti-cheat: '+l.r);return}
+  return _sa.apply(this,arguments);
+};
+async function liftCheck(){        // owner unbanned them in the mod menu -> clear the device ban
+  const l=localRec();
+  if(!l||!l.cloud||!l.k||typeof CLOUD==='undefined'||!CLOUD)return;
+  try{
+    const r=await rawFetch(CLOUD+(l.kind==='full'?'/banned/':'/lbBan/')+l.k+'.json',{raw:1});
+    if(!r.ok)return;
+    if((await r.json())===null){try{localStorage.removeItem(LK)}catch(e){}location.reload()}
+  }catch(e){}
+}
+async function retryPush(){const l=localRec();if(l&&!l.cloud&&l.k){l.cloud=await pushCloud(l);saveRec(l)}}
+
+/* ---------- network guard: every database WRITE is checked ---------- */
+const STAFF_PATHS=['banned','bannedUid','lbBan','banwaves','unlocked'],OWNER_PATHS=['verified','mods'];
+function checkWrite(m,path){
+  const p=path.split('/').filter(Boolean),top=p[0],me=myKey(),lc=x=>String(x||'').toLowerCase();
+  if(OWNER_PATHS.indexOf(top)>=0)return{reason:'used owner/verification tools ('+top+')',kind:'full',level:'owner'};
+  if(STAFF_PATHS.indexOf(top)>=0)return{reason:'used moderator tools ('+top+')',kind:'full',level:'staff'};
+  if(top==='modmsg'&&!(m==='DELETE'&&lc(p[1])===me))return{reason:'used moderator tools (modmsg)',kind:'full',level:'staff'};
+  if(top==='social'&&me&&p.length>=4){
+    const X=lc(p[1]),f=p[2],Y=lc(p[3]);
+    const okk=f==='following'?X===me:f==='followers'?Y===me:(X===me||Y===me);
+    if(!okk)return{reason:'forged social data (fake follower/friend)',kind:'full',level:'owner'};
+  }
+  const wl=m==='DELETE'?'staff':'owner';
+  if(top==='scores'&&p[1]){let u='';try{u=xUid()}catch(e){}if(u&&p[1]!==u)return{reason:'edited another player\'s score',kind:'full',level:wl}}
+  if(top==='lb'&&p[2]){let u='';try{u=xUid()}catch(e){}if(u&&p[2]!==u)return{reason:'edited another player\'s leaderboard entry',kind:'full',level:wl}}
+  if(top==='daily'&&p[2]&&me&&lc(p[2])!==me)return{reason:'edited another player\'s daily score',kind:'full',level:wl};
+  return null;
+}
+const deny=()=>new Response('{"error":"Permission denied"}',{status:403,headers:{'Content-Type':'application/json'}});
+const fake=()=>new Response('null',{status:200,headers:{'Content-Type':'application/json'}});
+window.fetch=async function(u,o){
+  try{
+    if(typeof u==='string'&&typeof CLOUD!=='undefined'&&CLOUD&&u.indexOf(CLOUD)===0){
+      const m=String((o&&o.method)||'GET').toUpperCase();
+      if(m!=='GET'&&m!=='HEAD'){
+        const path=u.slice(CLOUD.length).split('?')[0].replace(/\.json$/,'');
+        const v=checkWrite(m,path);
+        if(v&&!(await confirmAllowed(v.level))){violation(v.reason,v.kind,{level:v.level});return deny()}
+        const l=localRec();
+        if(l){const top=path.split('/').filter(Boolean)[0];if(l.kind==='full'||['scores','lb','daily'].indexOf(top)>=0)return fake()}
+      }
+    }
+  }catch(e){}
+  return rawFetch(u,o);
+};
+
+/* ---------- guard the staff-only functions + the buttons / panels ---------- */
+function guard(name,lv){
+  const f=window[name];if(typeof f!=='function')return;
+  window[name]=function(){
+    if(!isAllowed(lv)){
+      violation('tried to use '+name+' without permission','full',{level:lv});
+      return /^(setVerified|openAdm)$/.test(name)?undefined:Promise.reject('Not allowed');
+    }
+    return f.apply(this,arguments);
+  };
+}
+['setBan','setLbBan','sendModMsg','unlockMods'].forEach(n=>guard(n,'staff'));
+['setMod','setVerified','openAdm'].forEach(n=>guard(n,'owner'));
+
+const BTN={'#bmod':'staff','#munlock':'staff','#sadm':'owner','#avy':'owner','#avn':'owner'};
+document.addEventListener('click',function(e){
+  const t=e.target&&e.target.closest?e.target.closest(Object.keys(BTN).join(',')):null;
+  if(!t)return;
+  const lv=BTN['#'+t.id];
+  if(isAllowed(lv))return;
+  e.stopImmediatePropagation();e.preventDefault();
+  violation('opened the '+(lv==='owner'?'owner/verify panel':'mod menu')+' without permission','full',{level:lv});
+},true);
+function watchPanel(id,lv,what,rehide){
+  const el=$$(id);if(!el)return;
+  new MutationObserver(function(){
+    if(el.classList.contains('hide')||el.style.display==='none')return;
+    if(isAllowed(lv))return;
+    if(rehide)el.classList.add('hide');
+    violation('opened the '+what+' without permission','full',{level:lv});
+  }).observe(el,{attributes:true,attributeFilter:['class','style']});
+}
+watchPanel('mod','staff','mod menu',1);watchPanel('adm','owner','owner/verify panel',1);watchPanel('bmod','staff','mod menu',0);
+
+/* ---------- COIN GUARD ---------- */
+let lastCoins=coins,budget=0,gains=[];
+const COINRX=/<anonymous>:\d+:\d+|\bVM\d+:\d+:\d+|debugger eval code|\beval code\b|eval at |snippet:\/\/|-extension:\/\//;
+// calibrate: if this page's OWN code already looks like 'console code' to the regex (odd hosting wrappers), turn the console check off
+let consoleCheck=true;try{consoleCheck=!COINRX.test(String(new Error().stack||''))}catch(e){}
+function fromConsole(){if(!consoleCheck)return false;try{return COINRX.test(String(new Error().stack||''))}catch(e){return false}}
+const coinHit=why=>violation(why,'full',{level:'staff'});
+const _ac=addCoins;
+addCoins=function(n){
+  const x=+n;
+  if(!Number.isFinite(x))return;
+  if(staffNow()){if(x>0)budget+=x;return _ac.apply(this,arguments)}
+  if(fromConsole()){coinHit('added coins from the console');return}
+  if(x>0){
+    const now=Date.now();gains.push([now,x]);
+    while(gains.length&&now-gains[0][0]>10000)gains.shift();
+    let s=0;gains.forEach(g=>s+=g[1]);
+    if(x>SINGLE_MAX||s>WINDOW_MAX){coinHit('impossible coin gain');return}
+    budget+=x;
+  }
+  const r=_ac.apply(this,arguments);
+  if(coins<lastCoins)lastCoins=coins;
+  return r;
+};
+const _ls=lsSet;
+lsSet=function(k,v){
+  if(k==='wo_coins'){
+    const n=Number(v);
+    if(Number.isFinite(n)&&n>lastCoins+budget+.5&&!staffNow()){coinHit('coins saved without earning');return}
+    if(Number.isFinite(n)&&n<lastCoins)lastCoins=n;
+    _ls(k,v);setSig(v);return;
+  }
+  return _ls.apply(this,arguments);
+};
+let inited=false;
+try{inited=localStorage.getItem('wo_ac_init')==='1'}catch(e){}
+function scan(){
+  if(banned&&curKind==='full')return;
+  if(staffNow()){lastCoins=coins;budget=0;try{const raw=localStorage.getItem('wo_coins');if(raw!==null)setSig(raw)}catch(e){}return}
+  if(!Number.isFinite(coins)||coins<0){coinHit('invalid coin value');return}
+  if(coins>lastCoins+budget+.5){coinHit('coins changed without destroying blocks');return}
+  lastCoins=coins;budget=0;
+  try{
+    const raw=localStorage.getItem('wo_coins'),sig=localStorage.getItem('wo_coins_sig');
+    if(raw!==null&&sig!==sign(raw))coinHit('save data edited');
+  }catch(e){}
+}
+
+/* ---------- watchdog: catches overridden checks and forged moderator / verified status ---------- */
+function watch(){
+  if(banned&&curKind==='full')return;
+  const me=myKey();
+  try{
+    if(isModKey('~probe'+Math.random())||isOwnerKey('~probe'+Math.random()))
+      return void violation('tampered with the moderator check','full',{level:'staff'});
+    if(!Object.isFrozen(VERIFY_OWNERS))
+      return void violation('tampered with the owner list','full',{level:'owner'});
+    if(me&&modSet&&modSet.has(me)&&!trustedMods.has(me))
+      return void violation('forged moderator status','full',{level:'staff',confirm:async()=>!trustedMods.has(me)});
+    if(me&&vSet&&vSet.has(me)&&!trustedVer.has(me))
+      return void violation('forged verified badge','full',{level:'staff',confirm:async()=>!trustedVer.has(me)});
+  }catch(e){}
+}
+
+/* ---------- start ---------- */
+(async function init(){
+  const rec=localRec();
+  if(rec&&rec.kind==='full')showBan(rec);
+  await refreshTrust(true);
+  // first run after this update: adopt the current save. Afterwards the signature must match.
+  try{
+    const raw=localStorage.getItem('wo_coins'),sig=localStorage.getItem('wo_coins_sig');
+    if(!inited){if(raw!==null)setSig(raw);localStorage.setItem('wo_ac_init','1')}
+    else if(raw!==null&&sig!==sign(raw)&&!staffNow())coinHit('save data edited');
+  }catch(e){}
+  setInterval(scan,400);setInterval(watch,1500);
+  setInterval(refreshTrust,60000);
+  liftCheck();setInterval(liftCheck,300000);retryPush();setInterval(retryPush,300000);
+})();
 })();
 </script>
 </body></html>
